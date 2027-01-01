@@ -1,11 +1,11 @@
 # AutoSense AI — Progress Tracker
 
 - **Last updated:** 2027-01-01
-- **Current sprint:** Sprint 2 — RUL + Anomaly + Health Index + SHAP + MLflow (Step 0 complete)
+- **Current sprint:** Sprint 2 — RUL + Anomaly + Health Index + SHAP + MLflow — COMPLETE
 - **Next 3 actions:**
-  1. Add ML deps (`scikit-learn`, `xgboost`, `lightgbm`, `shap`, `mlflow`, `joblib`) and train FD001 RUL baseline models + `s6` ablation logged to MLflow.
-  2. Train Isolation Forest anomaly detector (early-life healthy cycles), compute composite 0-100 health index, and run TreeExplainer SHAP.
-  3. Add Postgres `predictions` + `engine_explanations` tables, idempotent scorer, new API endpoints, updated Fleet Dashboard + Engine Detail UI, and tests.
+  1. Push Sprint 2 commits to GitHub (`origin/main`).
+  2. Start Sprint 3 (Redpanda streaming producer/consumer/replay) or expand to FD002–FD004 generalization benchmark.
+  3. Optionally add a deep sequence model (LSTM/TCN) comparison entry to MLflow.
 
 ---
 
@@ -58,15 +58,15 @@
 - [x] Composite deterministic Health Index (0–100) documented in `DECISIONS.md` (`D-015`) and implemented in `backend/ml/health_index.py`
 - [x] SHAP `TreeExplainer` top-10 attributions per engine stored in Postgres (`engine_explanations`) + sanity check (0 dropped sensors leaked; top-1: `s3_roll_mean` on 67/100 engines; mean `s6` share `1.228%`)
 - [x] Postgres tables `predictions` & `engine_explanations` + idempotent versioned scoring script (`ml.score_fleet`) — **verified on live Postgres**: ran twice, `predictions=100`, `engine_explanations=100` (`healthy=61`, `warning=12`, `critical=27`, `capped 125+=3`, train `unscored=100`)
-- [x] New API endpoints: `/api/v1/engines/{id}/prediction`, `/api/v1/engines/{id}/explanation`, `/api/v1/fleet/summary` — verified via `pytest` (SQLite fixture); live Postgres curl next after uvicorn reload
-- [ ] Updated React UI: real status tiles/badges, RUL (`125+` cap indicator) & health columns, RUL card, anomaly badge, radial health gauge, SHAP horizontal bar chart + caption
+- [x] New API endpoints: `/api/v1/engines/{id}/prediction`, `/api/v1/engines/{id}/explanation`, `/api/v1/fleet/summary` — **verified on SQLite** (`pytest`) **and live Postgres** (`curl`: `summary?split=test` → `healthy=61, warning=12, critical=27, capped_rul_count=3`; `FD001-T001` → `rul_display="125+"`; `FD001-T020` → `rul_display="10.3"`, `health_index=10.06`, SHAP caption verified)
+- [x] Updated React UI: real status tiles/badges, RUL (`125+` cap indicator) & health columns, RUL card, anomaly badge, radial health gauge, SHAP horizontal bar chart + caption — verified via `eslint src/`, `tsc -b && vite build`, **and live headless Edge DOM** (61/12/27, `3 at 125+ cap`, `FD001-T020`, `HEALTH INDEX`, `SHAP RUL Contributions`, `recharts-bar-rectangle`, `s3_roll_mean and s11`)
 - [x] Tests: metric sanity, scoring idempotency, one API test per new endpoint (`backend/tests/test_ml_and_sprint2_api.py`) — 18/18 total backend tests passed via `pytest -v`
 - [x] Update `README.md` metrics table with real MLflow run IDs
 
 ---
 
 ## In progress
-- Starting Sprint 2 ML dependencies & training pipeline.
+- None (Slice 1 live Postgres verification + all Sprint 2 deliverables verified and complete).
 
 ## Blocked
 - `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.

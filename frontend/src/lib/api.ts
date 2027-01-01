@@ -8,6 +8,11 @@ export interface EngineSummary {
   unit_id: number;
   status: EngineStatus;
   last_cycle: number;
+  predicted_rul: number | null;
+  is_rul_capped: boolean;
+  anomaly_score: number | null;
+  health_index: number | null;
+  model_version: string | null;
 }
 
 export interface EngineListResponse {
@@ -16,9 +21,51 @@ export interface EngineListResponse {
   counts_by_status: Record<string, number>;
 }
 
+export interface FleetSummaryResponse {
+  dataset: string | null;
+  split: string | null;
+  total: number;
+  scored: number;
+  healthy: number;
+  warning: number;
+  critical: number;
+  unscored: number;
+  capped_rul_count: number;
+}
+
 export interface EngineDetail extends EngineSummary {
   reading_count: number;
   active_sensors: string[];
+  created_at: string;
+}
+
+export interface EnginePredictionResponse {
+  engine_id: string;
+  cycle: number;
+  predicted_rul: number;
+  is_rul_capped: boolean;
+  rul_display: string;
+  anomaly_score: number;
+  health_index: number;
+  status: EngineStatus;
+  model_version: string;
+  created_at: string;
+}
+
+export interface ShapFeatureAttribution {
+  feature: string;
+  shap_value: number;
+  feature_value: number;
+  direction: "protective" | "risk_increasing";
+}
+
+export interface EngineExplanationResponse {
+  engine_id: string;
+  cycle: number;
+  model_version: string;
+  base_value: number;
+  top_features: ShapFeatureAttribution[];
+  caption: string;
   created_at: string;
 }
 
@@ -55,8 +102,36 @@ async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function fetchHealth(signal?: AbortSignal): Promise<{ status: string }> {
-  return apiGet<{ status: string }>("/health", signal);
+async function apiGetOptional<T>(
+  path: string,
+  signal?: AbortSignal
+): Promise<T | null> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `API ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`
+    );
+  }
+  return (await response.json()) as T;
+}
+
+export function fetchFleetSummary(
+  params?: { dataset?: string; split?: string },
+  signal?: AbortSignal
+): Promise<FleetSummaryResponse> {
+  const query = new URLSearchParams();
+  if (params?.dataset) query.set("dataset", params.dataset);
+  if (params?.split) query.set("split", params.split);
+  const qs = query.toString();
+  return apiGet<FleetSummaryResponse>(
+    `/api/v1/fleet/summary${qs ? `?${qs}` : ""}`,
+    signal
+  );
 }
 
 export function fetchEngines(
@@ -80,6 +155,26 @@ export function fetchEngineDetail(
 ): Promise<EngineDetail> {
   return apiGet<EngineDetail>(
     `/api/v1/engines/${encodeURIComponent(engineId)}`,
+    signal
+  );
+}
+
+export function fetchEnginePrediction(
+  engineId: string,
+  signal?: AbortSignal
+): Promise<EnginePredictionResponse | null> {
+  return apiGetOptional<EnginePredictionResponse>(
+    `/api/v1/engines/${encodeURIComponent(engineId)}/prediction`,
+    signal
+  );
+}
+
+export function fetchEngineExplanation(
+  engineId: string,
+  signal?: AbortSignal
+): Promise<EngineExplanationResponse | null> {
+  return apiGetOptional<EngineExplanationResponse>(
+    `/api/v1/engines/${encodeURIComponent(engineId)}/explanation`,
     signal
   );
 }

@@ -10,18 +10,34 @@ import {
 } from "recharts";
 import { Activity, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/fleet/StatusBadge";
+import { HealthGauge } from "@/components/fleet/HealthGauge";
+import { ShapChart } from "@/components/fleet/ShapChart";
 import {
   fetchEngineDetail,
+  fetchEngineExplanation,
+  fetchEnginePrediction,
   fetchEngineTelemetry,
   type EngineDetail,
+  type EngineExplanationResponse,
+  type EnginePredictionResponse,
   type EngineTelemetryResponse,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 // Non-status muted chart palette (status colors remain strictly reserved for health states)
 const SERIES_COLORS = ["#60a5fa", "#a78bfa", "#38bdf8", "#cbd5e1", "#818cf8"];
-const DEFAULT_PREFERRED_SENSORS = ["s2", "s4", "s11"];
+const DEFAULT_PREFERRED_SENSORS = ["s3", "s4", "s11", "s2"];
+
+function anomalyBand(score: number): {
+  label: string;
+  variant: "healthy" | "warning" | "critical";
+} {
+  if (score >= 0.7) return { label: "HIGH", variant: "critical" };
+  if (score >= 0.4) return { label: "ELEVATED", variant: "warning" };
+  return { label: "LOW", variant: "healthy" };
+}
 
 interface TelemetryPanelProps {
   engineId: string | null;
@@ -29,6 +45,11 @@ interface TelemetryPanelProps {
 
 export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
   const [detail, setDetail] = useState<EngineDetail | null>(null);
+  const [prediction, setPrediction] = useState<EnginePredictionResponse | null>(
+    null
+  );
+  const [explanation, setExplanation] =
+    useState<EngineExplanationResponse | null>(null);
   const [telemetry, setTelemetry] = useState<EngineTelemetryResponse | null>(
     null
   );
@@ -39,6 +60,8 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
   useEffect(() => {
     if (!engineId) {
       setDetail(null);
+      setPrediction(null);
+      setExplanation(null);
       setTelemetry(null);
       setSelectedSensors([]);
       setError(null);
@@ -52,10 +75,14 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
     Promise.all([
       fetchEngineDetail(engineId, controller.signal),
       fetchEngineTelemetry(engineId, { limit: 1000 }, controller.signal),
+      fetchEnginePrediction(engineId, controller.signal),
+      fetchEngineExplanation(engineId, controller.signal),
     ])
-      .then(([engDetail, engTelemetry]) => {
+      .then(([engDetail, engTelemetry, engPrediction, engExplanation]) => {
         setDetail(engDetail);
         setTelemetry(engTelemetry);
+        setPrediction(engPrediction);
+        setExplanation(engExplanation);
         const preferred = DEFAULT_PREFERRED_SENSORS.filter((s) =>
           engTelemetry.available_sensors.includes(s)
         );
@@ -64,7 +91,7 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
       })
       .catch((err: unknown) => {
         if ((err as Error).name === "AbortError") return;
-        setError((err as Error).message || "Failed to load engine telemetry.");
+        setError((err as Error).message || "Failed to load engine details.");
       })
       .finally(() => {
         setLoading(false);
@@ -95,19 +122,16 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
     return (
       <Card className="h-full">
         <CardHeader>
-          <CardTitle>Telemetry Inspector</CardTitle>
+          <CardTitle>Engine Detail &amp; Explainability</CardTitle>
         </CardHeader>
-        <CardContent className="flex min-h-[380px] flex-col items-center justify-center text-center text-muted">
+        <CardContent className="flex min-h-[420px] flex-col items-center justify-center text-center text-muted">
           <Activity className="mb-3 h-6 w-6 opacity-60" />
           <p className="text-sm font-medium text-foreground">
             Select an engine from the fleet table
           </p>
           <p className="mt-1 max-w-xs text-xs text-muted">
-            Live sensor readings will load from{" "}
-            <code className="font-mono text-foreground/80">
-              /api/v1/engines/&#123;id&#125;/telemetry
-            </code>
-            .
+            Live predictions, SHAP attributions, and sensor telemetry load from
+            FastAPI.
           </p>
         </CardContent>
       </Card>
@@ -118,7 +142,7 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
     <Card className="h-full">
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle>Telemetry Inspector</CardTitle>
+          <CardTitle>Engine Detail &amp; Explainability</CardTitle>
           <div className="mt-1 flex items-center gap-2.5">
             <span className="font-mono text-base font-semibold text-foreground">
               {engineId}
@@ -127,14 +151,14 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
           </div>
         </div>
         {detail && (
-          <div className="text-right font-mono text-xs text-muted">
+          <div className="text-right font-mono text-[11px] text-muted">
             <div>
               SPLIT{" "}
               <span className="uppercase text-foreground">{detail.split}</span>
             </div>
             <div>
-              CYCLES{" "}
-              <span className="text-foreground">{detail.reading_count}</span>
+              LAST CYCLE{" "}
+              <span className="text-foreground">{detail.last_cycle}</span>
             </div>
           </div>
         )}
@@ -142,8 +166,8 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
 
       <CardContent className="space-y-4">
         {loading && (
-          <div className="flex min-h-[320px] items-center justify-center font-mono text-xs text-muted">
-            Loading telemetry from FastAPI…
+          <div className="flex min-h-[380px] items-center justify-center font-mono text-xs text-muted">
+            Loading engine state, SHAP, and telemetry…
           </div>
         )}
 
@@ -151,7 +175,7 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
           <div className="flex min-h-[200px] items-start gap-2.5 rounded border border-status-critical/40 bg-status-critical/10 p-3 text-xs text-status-critical">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <p className="font-medium">Telemetry request failed</p>
+              <p className="font-medium">Engine detail request failed</p>
               <p className="mt-0.5 font-mono opacity-90">{error}</p>
             </div>
           </div>
@@ -159,40 +183,68 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
 
         {!loading && !error && telemetry && detail && (
           <>
-            <div className="grid grid-cols-3 gap-2 rounded border border-border bg-background/60 p-3 font-mono text-xs">
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-muted">
-                  Last Cycle
+            {prediction ? (
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                <div className="rounded border border-border bg-background/60 p-3">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    RUL Estimate
+                  </div>
+                  <div className="mt-1.5 flex items-baseline gap-2">
+                    <span className="font-mono text-2xl font-semibold text-foreground">
+                      {prediction.rul_display}
+                    </span>
+                    <span className="font-mono text-[11px] text-muted">
+                      cycles
+                    </span>
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] text-muted">
+                    {prediction.is_rul_capped
+                      ? "At 125-cycle training cap"
+                      : `Model: ${prediction.model_version.split("-").slice(1, 3).join("-")}`}
+                  </div>
                 </div>
-                <div className="mt-0.5 text-sm font-semibold text-foreground">
-                  {detail.last_cycle}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-muted">
-                  Active Sensors
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-foreground">
-                  {detail.active_sensors.length}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-muted">
-                  RUL Estimate
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-muted">
-                  TBD (S2)
-                </div>
-              </div>
-            </div>
 
-            <div>
-              <div className="mb-2 flex items-center justify-between">
+                <div className="rounded border border-border bg-background/60 p-3">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    Anomaly Status
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    {(() => {
+                      const band = anomalyBand(prediction.anomaly_score);
+                      return <Badge variant={band.variant}>{band.label}</Badge>;
+                    })()}
+                  </div>
+                  <div className="mt-2 font-mono text-[11px] text-muted">
+                    Score:{" "}
+                    <span className="text-foreground">
+                      {prediction.anomaly_score.toFixed(3)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center rounded border border-border bg-background/60 p-3">
+                  <HealthGauge
+                    value={prediction.health_index}
+                    status={prediction.status}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="rounded border border-border bg-background/50 px-3 py-2.5 font-mono text-xs text-muted">
+                No ML prediction stored for {detail.id} ({detail.split} reference
+                trajectory kept unscored to avoid in-sample overfitting illusion).
+              </div>
+            )}
+
+            {explanation && <ShapChart explanation={explanation} />}
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                  Sensors (select up to 4)
+                  Sensor Telemetry (select up to 4)
                 </span>
                 <span className="font-mono text-[10px] text-muted">
-                  Constant sensors omitted in Silver
+                  {telemetry.available_sensors.length} active sensors
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -225,52 +277,60 @@ export function TelemetryPanel({ engineId }: TelemetryPanelProps) {
                   );
                 })}
               </div>
-            </div>
 
-            <div className="h-[290px] w-full rounded border border-border bg-background/40 p-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={chartData}
-                  margin={{ top: 8, right: 12, left: 0, bottom: 8 }}
-                >
-                  <CartesianGrid stroke="#1e2433" strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="cycle"
-                    stroke="#94a3b8"
-                    tick={{ fill: "#94a3b8", fontSize: 11, fontFamily: "JetBrains Mono" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    stroke="#94a3b8"
-                    domain={["auto", "auto"]}
-                    width={62}
-                    tick={{ fill: "#94a3b8", fontSize: 11, fontFamily: "JetBrains Mono" }}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#131722",
-                      borderColor: "#1e2433",
-                      borderRadius: "4px",
-                      fontSize: "12px",
-                      fontFamily: "JetBrains Mono",
-                    }}
-                    labelStyle={{ color: "#94a3b8" }}
-                  />
-                  {selectedSensors.map((sensor, idx) => (
-                    <Line
-                      key={sensor}
-                      type="monotone"
-                      dataKey={sensor}
-                      name={sensor}
-                      stroke={SERIES_COLORS[idx % SERIES_COLORS.length]}
-                      strokeWidth={1.75}
-                      dot={false}
-                      isAnimationActive={false}
+              <div className="h-[220px] w-full rounded border border-border bg-background/40 p-2">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={chartData}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 8 }}
+                  >
+                    <CartesianGrid stroke="#1e2433" strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="cycle"
+                      stroke="#94a3b8"
+                      tick={{
+                        fill: "#94a3b8",
+                        fontSize: 10,
+                        fontFamily: "JetBrains Mono",
+                      }}
+                      tickLine={false}
                     />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
+                    <YAxis
+                      stroke="#94a3b8"
+                      domain={["auto", "auto"]}
+                      width={62}
+                      tick={{
+                        fill: "#94a3b8",
+                        fontSize: 10,
+                        fontFamily: "JetBrains Mono",
+                      }}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#131722",
+                        borderColor: "#1e2433",
+                        borderRadius: "4px",
+                        fontSize: "11px",
+                        fontFamily: "JetBrains Mono",
+                      }}
+                      labelStyle={{ color: "#94a3b8" }}
+                    />
+                    {selectedSensors.map((sensor, idx) => (
+                      <Line
+                        key={sensor}
+                        type="monotone"
+                        dataKey={sensor}
+                        name={sensor}
+                        stroke={SERIES_COLORS[idx % SERIES_COLORS.length]}
+                        strokeWidth={1.75}
+                        dot={false}
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </>
         )}

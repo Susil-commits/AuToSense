@@ -12,53 +12,78 @@ import { TelemetryPanel } from "@/components/fleet/TelemetryPanel";
 import {
   API_BASE_URL,
   fetchEngines,
+  fetchFleetSummary,
   type EngineListResponse,
   type EngineSummary,
+  type FleetSummaryResponse,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type SortKey = "id" | "last_cycle" | "split" | "status";
+type SortKey =
+  | "id"
+  | "status"
+  | "predicted_rul"
+  | "health_index"
+  | "last_cycle";
 type SortDir = "asc" | "desc";
 
 export default function App() {
+  const [summary, setSummary] = useState<FleetSummaryResponse | null>(null);
   const [data, setData] = useState<EngineListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [splitFilter, setSplitFilter] = useState<string>("all");
+  // Default to out-of-sample test fleet (100 scored engines)
+  const [splitFilter, setSplitFilter] = useState<string>("test");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("id");
+  const [sortKey, setSortKey] = useState<SortKey>("health_index");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const loadEngines = useCallback((signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    fetchEngines(
-      splitFilter === "all" ? undefined : { split: splitFilter },
-      signal
-    )
-      .then((res) => {
-        setData(res);
-        setSelectedId((prev) => {
-          if (prev && res.engines.some((e) => e.id === prev)) return prev;
-          return res.engines[0]?.id ?? null;
+  const loadFleet = useCallback(
+    (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      const splitParam = splitFilter === "all" ? undefined : splitFilter;
+      const statusParam = statusFilter === "all" ? undefined : statusFilter;
+
+      Promise.all([
+        fetchFleetSummary({ split: splitParam }, signal),
+        fetchEngines({ split: splitParam, status: statusParam }, signal),
+      ])
+        .then(([fleetSummary, engineList]) => {
+          setSummary(fleetSummary);
+          setData(engineList);
+          setSelectedId((prev) => {
+            if (prev && engineList.engines.some((e) => e.id === prev)) {
+              return prev;
+            }
+            const firstCritical = engineList.engines.find(
+              (e) => e.status === "critical"
+            );
+            return firstCritical?.id ?? engineList.engines[0]?.id ?? null;
+          });
+        })
+        .catch((err: unknown) => {
+          if ((err as Error).name === "AbortError") return;
+          setSummary(null);
+          setData(null);
+          setError(
+            (err as Error).message || "Unable to reach FastAPI backend."
+          );
+        })
+        .finally(() => {
+          setLoading(false);
         });
-      })
-      .catch((err: unknown) => {
-        if ((err as Error).name === "AbortError") return;
-        setData(null);
-        setError((err as Error).message || "Unable to reach FastAPI backend.");
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [splitFilter]);
+    },
+    [splitFilter, statusFilter]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
-    loadEngines(controller.signal);
+    loadFleet(controller.signal);
     return () => controller.abort();
-  }, [loadEngines]);
+  }, [loadFleet]);
 
   const filteredEngines = useMemo(() => {
     const list: EngineSummary[] = data?.engines ?? [];
@@ -68,13 +93,20 @@ export default function App() {
           (e) =>
             e.id.toLowerCase().includes(q) ||
             e.dataset.toLowerCase().includes(q) ||
-            e.split.toLowerCase().includes(q) ||
             e.status.toLowerCase().includes(q)
         )
       : list;
 
     return [...matched].sort((a, b) => {
       const mul = sortDir === "asc" ? 1 : -1;
+      if (sortKey === "predicted_rul" || sortKey === "health_index") {
+        const av = a[sortKey];
+        const bv = b[sortKey];
+        if (av === null && bv === null) return a.id.localeCompare(b.id);
+        if (av === null) return 1;
+        if (bv === null) return -1;
+        return (av - bv) * mul;
+      }
       if (sortKey === "last_cycle") return (a.last_cycle - b.last_cycle) * mul;
       return a[sortKey].localeCompare(b[sortKey]) * mul;
     });
@@ -89,17 +121,19 @@ export default function App() {
     }
   };
 
-  const counts = data?.counts_by_status ?? {
-    healthy: 0,
-    warning: 0,
-    critical: 0,
-    unscored: 0,
+  const renderRulCell = (engine: EngineSummary) => {
+    if (engine.predicted_rul === null) {
+      return <span className="text-muted">—</span>;
+    }
+    return engine.is_rul_capped
+      ? `${Math.round(engine.predicted_rul)}+`
+      : engine.predicted_rul.toFixed(1);
   };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-3.5">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-4 px-6 py-3.5">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded border border-border bg-background text-accent">
               <Cpu className="h-4 w-4" />
@@ -109,7 +143,7 @@ export default function App() {
                 AutoSense AI
               </h1>
               <p className="font-mono text-[11px] text-muted">
-                FLEET OPS CONSOLE · SLICE 1 · NASA C-MAPSS FD001
+                FLEET OPS CONSOLE · SPRINT 2 · NASA C-MAPSS FD001
               </p>
             </div>
           </div>
@@ -120,7 +154,7 @@ export default function App() {
             </span>
             <button
               type="button"
-              onClick={() => loadEngines()}
+              onClick={() => loadFleet()}
               className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground transition-colors hover:border-accent"
             >
               <RefreshCw
@@ -132,7 +166,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-6 py-6">
+      <main className="mx-auto max-w-[1520px] space-y-5 px-6 py-6">
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card>
             <CardContent className="p-4">
@@ -140,10 +174,12 @@ export default function App() {
                 ● Healthy
               </div>
               <div className="mt-2 font-mono text-3xl font-semibold text-status-healthy">
-                {data ? counts.healthy ?? 0 : "—"}
+                {summary ? summary.healthy : "—"}
               </div>
               <div className="mt-1 font-mono text-[11px] text-muted">
-                scored engines
+                {summary
+                  ? `${summary.capped_rul_count} at 125+ cap`
+                  : "loading summary"}
               </div>
             </CardContent>
           </Card>
@@ -154,10 +190,10 @@ export default function App() {
                 ▲ Warning
               </div>
               <div className="mt-2 font-mono text-3xl font-semibold text-status-warning">
-                {data ? counts.warning ?? 0 : "—"}
+                {summary ? summary.warning : "—"}
               </div>
               <div className="mt-1 font-mono text-[11px] text-muted">
-                scored engines
+                RUL &lt; 75 or Health &lt; 70
               </div>
             </CardContent>
           </Card>
@@ -168,10 +204,10 @@ export default function App() {
                 ✕ Critical
               </div>
               <div className="mt-2 font-mono text-3xl font-semibold text-status-critical">
-                {data ? counts.critical ?? 0 : "—"}
+                {summary ? summary.critical : "—"}
               </div>
               <div className="mt-1 font-mono text-[11px] text-muted">
-                scored engines
+                RUL &lt; 30 or Health &lt; 40
               </div>
             </CardContent>
           </Card>
@@ -182,10 +218,12 @@ export default function App() {
                 ○ Unscored
               </div>
               <div className="mt-2 font-mono text-3xl font-semibold text-foreground">
-                {data ? counts.unscored ?? 0 : "—"}
+                {summary ? summary.unscored : "—"}
               </div>
               <div className="mt-1 font-mono text-[11px] text-muted">
-                awaiting Sprint 2 ML
+                {summary
+                  ? `${summary.scored}/${summary.total} scored`
+                  : "awaiting summary"}
               </div>
             </CardContent>
           </Card>
@@ -196,11 +234,11 @@ export default function App() {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <p className="font-semibold">
-                Could not fetch engines from FastAPI
+                Could not fetch fleet data from FastAPI
               </p>
               <p className="mt-0.5 font-mono opacity-90">{error}</p>
               <p className="mt-1 text-foreground/80">
-                Verify Postgres is running, ETL has loaded FD001, and FastAPI is
+                Verify Postgres is running, scoring has completed, and FastAPI is
                 listening on <code className="font-mono">{API_BASE_URL}</code>.
               </p>
             </div>
@@ -227,24 +265,36 @@ export default function App() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Filter ID…"
-                    className="h-7 w-36 rounded border border-border bg-background pl-8 pr-2 font-mono text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
+                    className="h-7 w-32 rounded border border-border bg-background pl-8 pr-2 font-mono text-xs text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
                   />
                 </div>
+                <select
+                  aria-label="Filter status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-7 rounded border border-border bg-background px-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
+                >
+                  <option value="all">ALL STATUS</option>
+                  <option value="critical">CRITICAL</option>
+                  <option value="warning">WARNING</option>
+                  <option value="healthy">HEALTHY</option>
+                  <option value="unscored">UNSCORED</option>
+                </select>
                 <select
                   aria-label="Filter split"
                   value={splitFilter}
                   onChange={(e) => setSplitFilter(e.target.value)}
                   className="h-7 rounded border border-border bg-background px-2 font-mono text-xs text-foreground focus:border-accent focus:outline-none"
                 >
+                  <option value="test">TEST (SCORED)</option>
                   <option value="all">ALL SPLITS</option>
-                  <option value="train">TRAIN</option>
-                  <option value="test">TEST</option>
+                  <option value="train">TRAIN (REF)</option>
                 </select>
               </div>
             </CardHeader>
 
             <CardContent className="p-0">
-              <div className="max-h-[520px] overflow-auto">
+              <div className="max-h-[640px] overflow-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="sticky top-0 z-10 border-b border-border bg-surface-elevated">
                     <tr className="text-[11px] uppercase tracking-wider text-muted">
@@ -258,17 +308,7 @@ export default function App() {
                           <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
-                      <th className="px-4 py-2.5 font-medium">
-                        <button
-                          type="button"
-                          onClick={() => handleSort("split")}
-                          className="inline-flex items-center gap-1 hover:text-foreground"
-                        >
-                          Split
-                          <ArrowUpDown className="h-3 w-3" />
-                        </button>
-                      </th>
-                      <th className="px-4 py-2.5 font-medium">
+                      <th className="px-3 py-2.5 font-medium">
                         <button
                           type="button"
                           onClick={() => handleSort("status")}
@@ -278,13 +318,33 @@ export default function App() {
                           <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
+                      <th className="px-3 py-2.5 text-right font-medium">
+                        <button
+                          type="button"
+                          onClick={() => handleSort("predicted_rul")}
+                          className="inline-flex items-center gap-1 hover:text-foreground"
+                        >
+                          RUL
+                          <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </th>
+                      <th className="px-3 py-2.5 text-right font-medium">
+                        <button
+                          type="button"
+                          onClick={() => handleSort("health_index")}
+                          className="inline-flex items-center gap-1 hover:text-foreground"
+                        >
+                          Health
+                          <ArrowUpDown className="h-3 w-3" />
+                        </button>
+                      </th>
                       <th className="px-4 py-2.5 text-right font-medium">
                         <button
                           type="button"
                           onClick={() => handleSort("last_cycle")}
                           className="inline-flex items-center gap-1 hover:text-foreground"
                         >
-                          Last Cycle
+                          Cycle
                           <ArrowUpDown className="h-3 w-3" />
                         </button>
                       </th>
@@ -295,7 +355,7 @@ export default function App() {
                     {loading && !data && (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="px-4 py-10 text-center font-mono text-xs text-muted"
                         >
                           Loading engines from /api/v1/engines…
@@ -306,7 +366,7 @@ export default function App() {
                     {!loading && !error && filteredEngines.length === 0 && (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="px-4 py-10 text-center font-mono text-xs text-muted"
                         >
                           No engines matched the current filter.
@@ -335,13 +395,18 @@ export default function App() {
                               {engine.id}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 font-mono uppercase text-muted">
-                            {engine.split}
-                          </td>
-                          <td className="px-4 py-2.5">
+                          <td className="px-3 py-2.5">
                             <StatusBadge status={engine.status} />
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono text-foreground">
+                          <td className="px-3 py-2.5 text-right font-mono text-foreground">
+                            {renderRulCell(engine)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono text-foreground">
+                            {engine.health_index !== null
+                              ? `${engine.health_index.toFixed(1)}`
+                              : "—"}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono text-muted">
                             {engine.last_cycle}
                           </td>
                         </tr>
