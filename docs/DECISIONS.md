@@ -75,3 +75,12 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Fewer independent training units (80 vs 100) during hyperparameter tuning before final refit.
 - Files touched: `backend/etl/pipeline.py`, `data/metadata/fd001_splits.json`
 - Status: active
+
+### D-009 | 2027-01-01 | Slice 1 engines default to `status='unscored'` and enforce `UNIQUE(engine_id, cycle)`
+- Context: `implementation_plan.md` wireframe shows `HEALTHY` / `WARNING` / `CRITICAL` counts, but Slice 1 has no trained ML model yet. Also `sensor_readings` lacked a uniqueness constraint for idempotent streaming/reloads.
+- Options considered: A) Assign arbitrary rule-of-thumb health states in Slice 1 / B) Add `unscored` to the status enum and keep all loaded engines `unscored` until Sprint 2 ML models write real scores
+- Decision: B — `status IN ('healthy', 'warning', 'critical', 'unscored')` defaulting to `unscored`; added `UNIQUE (engine_id, cycle)` and descending composite index `(engine_id, cycle DESC)` on `sensor_readings`.
+- Why: Enforces the non-negotiable rule (no fabricated health states or numbers before a real model run) and makes `load_db.py` safe to re-run idempotently.
+- Tradeoffs / what we gave up: Dashboard initially displays neutral `UNSCORED` badges rather than green/amber/red until Sprint 2.
+- Files touched: `backend/db/init.sql`, `backend/db/models.py`, `backend/etl/load_db.py`, `backend/api/schemas.py`
+- Status: active

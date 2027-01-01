@@ -3,9 +3,9 @@
 - **Last updated:** 2027-01-01
 - **Current sprint:** Slice 1 (Scaffold → FD001 ETL → FastAPI v1 → React Fleet Dashboard)
 - **Next 3 actions:**
-  1. Add Postgres 16 + pgvector schema, `etl/load_db.py`, FastAPI v1 endpoints, and API tests.
-  2. Build dark ops-center React Fleet Dashboard consuming real API endpoints.
-  3. Run Docker Postgres + end-to-end verification (once Docker Desktop daemon is started).
+  1. Build dark ops-center React Fleet Dashboard consuming real FastAPI v1 endpoints.
+  2. Start Docker Desktop daemon and verify `docker compose up -d postgres` + `etl.load_db`.
+  3. Verify `make dev` / PowerShell equivalent shows live FD001 engines from Postgres in the browser.
 
 ---
 
@@ -27,11 +27,11 @@
 - [ ] Load engines & sensor readings into PostgreSQL 16 + pgvector
 
 ### Sprint 9 (Slice 1 subset) — FastAPI v1
-- [ ] SQLAlchemy models + `backend/db/init.sql` (Postgres 16 + pgvector)
-- [ ] `GET /api/v1/engines`
-- [ ] `GET /api/v1/engines/{id}`
-- [ ] `GET /api/v1/engines/{id}/telemetry`
-- [ ] API tests (one per endpoint)
+- [x] SQLAlchemy models + `backend/db/init.sql` (Postgres 16 + pgvector) — `ruff check .` passed; ORM verified via SQLite test suite (Postgres DDL not yet executed because Docker daemon is down)
+- [x] `GET /api/v1/engines` — verified via `test_list_engines_endpoint` (passed)
+- [x] `GET /api/v1/engines/{id}` — verified via `test_get_engine_detail_endpoint` (passed, including 404)
+- [x] `GET /api/v1/engines/{id}/telemetry` — verified via `test_get_engine_telemetry_endpoint` (passed, including sensor filter, 422, and 404)
+- [x] API tests (`backend/tests/test_api_engines.py`) — 4/4 passed via `pytest -v` (12/12 total backend tests passed)
 
 ### Sprint 9 (Slice 1 subset) — React Fleet Dashboard
 - [ ] Vite + React + TypeScript + Tailwind + shadcn/ui + Recharts setup
