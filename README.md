@@ -55,41 +55,51 @@ npm --prefix frontend run dev
 - `GET /api/v1/engines/{engine_id}/explanation` — latest stored SHAP top-k feature attributions and caption
 - `GET /api/v1/engines/{engine_id}/telemetry` — ordered sensor readings for an engine
 
-## Metrics (from completed MLflow runs — zero fabricated numbers)
+## Metrics (exported to committed JSON — zero fabricated numbers)
 
-**RUL Model Benchmark — NASA C-MAPSS FD001 (`RUL_CLIP=125`, `ROLLING_WINDOW=30`, git `f7b7d14`)**
+All Sprint 2 numbers are committed in [`results/sprint2_metrics.json`](results/sprint2_metrics.json) (not trapped inside a local-only MLflow DB). Reproduce them with:
 
-| Model | `s6` | Val RMSE (all) | Val MAE (all) | Val NASA Score | MLflow Run ID |
-|---|---|---|---|---|---|
-| `linear_regression` | keep | 20.3108 | 15.5296 | 34844.67 | `ee9f2a291f6245448f29fcafb95e78d4` |
-| `linear_regression` | drop | 20.2509 | 15.4097 | 34420.41 | `45bff3df600c44098e8a2fee1f1f178b` |
-| `random_forest` | keep | 19.1602 | 13.9433 | 50273.07 | `c23becdecf92454b99ff4ac08e5eb52d` |
-| `random_forest` | drop | 19.1736 | 13.9374 | 50465.45 | `ca76abc3cbab4545924a70d681ab6047` |
-| `xgboost` | keep | 18.3555 | 13.3180 | 37357.76 | `3a6b191a1fb844b1a73eaad068aad382` |
-| `xgboost` | drop | 18.4124 | 13.2573 | 40444.07 | `e7623a38daec417491991be5e80a2db0` |
-| **`lightgbm` (winner)** | **keep** | **18.3538** | **13.2262** | **40065.78** | `4974f65507ca4eb6a12d934ee4dc3f34` |
-| `lightgbm` | drop | 18.4308 | 13.2990 | 39751.13 | `5cd7717b8348496cb8a800f5395739a4` |
+```bash
+uv run --directory backend python -m ml.train_rul
+uv run --directory backend python -m ml.train_anomaly
+uv run --directory backend python -m ml.sprint2_cleanup
+```
 
-**Final Refit (`lightgbm__keep_s6`, all 100 train engines) — Official FD001 Test Set (100 last cycles vs `RUL_FD001.txt`)**
+### Headline Test Metrics — Official FD001 Test Set (100 last cycles vs raw `RUL_FD001.txt`)
 
-| Metric | Value (clipped 125 target) | Value (raw unclipped) | MLflow Run ID |
+Model: `lightgbm__keep_s6` (refit on all 100 train engines after val selection; training target clipped at `125` cycles).
+
+| Metric | Raw RUL (headline) | Clipped-125 RUL (secondary) |
+|---|---|---|
+| **RMSE** | **17.4972** | 16.2155 |
+| **MAE** | **13.0138** | 11.9438 |
+| **NASA Asymmetric Score** | **612.10** | 563.45 |
+
+### Robustness Check — 5-Fold `GroupKFold` (by `engine_id`, clipped-125 target)
+
+| Model | `s6` | RMSE (mean ± std) | MAE (mean ± std) |
 |---|---|---|---|
-| Test RMSE | **16.2155** | 17.4972 | `4ee57db2283f43239d41262c21d2c87c` |
-| Test MAE | **11.9438** | 13.0138 | `4ee57db2283f43239d41262c21d2c87c` |
-| Test NASA Asymmetric Score | **563.45** | 612.10 | `4ee57db2283f43239d41262c21d2c87c` |
+| `lightgbm` | keep | 17.1791 ± 0.7201 | 12.2891 ± 0.8219 |
+| `lightgbm` | drop | 17.1902 ± 0.7967 | 12.3219 ± 0.8535 |
+| `xgboost` | keep | 17.1068 ± 0.8357 | 12.3144 ± 0.8716 |
+| `xgboost` | drop | 17.1107 ± 0.8641 | 12.2963 ± 0.8576 |
 
-**Anomaly Detection (train early-life `cycle <= 30` only; early-vs-late separation sanity check)**
+*Finding:* LightGBM vs. XGBoost and `s6` keep vs. drop are **within 1 standard deviation** (`±0.72–0.86` cycles) — no measurable difference (`D-019`, `D-021`).
 
-| Model | Early vs Late ROC-AUC | Mean Score Gap | MLflow Run ID |
+### Held-Out Anomaly Evaluation (100 unseen FD001 test engines vs raw true RUL)
+
+| Model | Last-Cycle Spearman `ρ` | `p`-value | All-Cycle Spearman `ρ` |
 |---|---|---|---|
-| **`isolation_forest` (primary)** | 0.9922 | 0.1599 | `777583b5a4044d96aca8b89f607472a9` |
-| `one_class_svm` | 0.9979 | 8.4242 | `ecd2ae977d4d4f42a2bbf710fe4c12aa` |
+| **`isolation_forest` (primary)** | **-0.7911** | `1.20e-22` | -0.2777 |
+| `one_class_svm` | -0.7933 | `7.59e-23` | -0.2791 |
 
-**Deferred sprint metrics (placeholders)**
+*Note:* `Health Index` (70% RUL + 30% anomaly) is **heuristic, not validated** against real failure economics (`D-015`).
+
+### Deferred Sprint Metrics (placeholders)
 
 | Metric | Value | Notes |
 |---|---|---|
-| RAG Recall@5 | `TBD` | Sprint 4 (not implemented) |
+| RAG Recall@5 / MRR | `TBD` | Sprint 4 (in progress) |
 | Agent Tool Success Rate | `TBD` | Sprint 5-6 (not implemented) |
 | API p95 Latency | `TBD` | Sprint 8 (not benchmarked yet) |
 

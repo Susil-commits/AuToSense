@@ -1,11 +1,11 @@
 # AutoSense AI — Progress Tracker
 
 - **Last updated:** 2027-01-01
-- **Current sprint:** Sprint 2 — RUL + Anomaly + Health Index + SHAP + MLflow — COMPLETE
+- **Current sprint:** Sprint 4 — RAG Knowledge Base (`pgvector` hybrid retrieval + reranking)
 - **Next 3 actions:**
-  1. Push Sprint 2 commits to GitHub (`origin/main`).
-  2. Start Sprint 3 (Redpanda streaming producer/consumer/replay) or expand to FD002–FD004 generalization benchmark.
-  3. Optionally add a deep sequence model (LSTM/TCN) comparison entry to MLflow.
+  1. Download & license-audit 25–30 open-access PHM/turbofan PDFs into `data/knowledge/raw/` and commit `docs/SOURCES.md`.
+  2. Build PDF ingestion + chunking + `BAAI/bge-small-en-v1.5` embeddings into Postgres `documents`/`chunks` (HNSW + GIN).
+  3. Hand-write 25–30 retrieval eval questions, benchmark all 4 retrieval configs (vector / FTS / hybrid RRF / hybrid + rerank), add API + minimal UI.
 
 ---
 
@@ -65,8 +65,29 @@
 
 ---
 
+## Sprint 2 Cleanup (Step 0 of Sprint 4)
+- [x] Export all Sprint 2 metrics + MLflow run IDs to committed `results/sprint2_metrics.json` via `python -m ml.sprint2_cleanup`
+- [x] Held-out Spearman correlation (anomaly score vs raw true RUL on 100 unseen test engines): `isolation_forest` `ρ=-0.7911`, `one_class_svm` `ρ=-0.7933`; superseded `D-014` with `D-020`
+- [x] 5-fold `GroupKFold` (`engine_id`) robustness check for LightGBM vs XGBoost × `s6` keep/drop (`D-021`): all within 1 std (`±0.72–0.86` cycles)
+- [x] `README.md` updated: headline test metrics = RAW RUL (`17.4972 / 13.0138 / 612.10`), clipped-125 secondary, Health Index labeled "heuristic, not validated", no local-only MLflow run IDs
+- [x] Fleet table already defaults to `TEST (SCORED)` (`useState("test")`), unscored train behind filter
+
+## Sprint 4 — RAG Knowledge Base (`pgvector` hybrid retrieval + reranking)
+- [ ] Download & license-verify 25–40 open-access PHM/turbofan PDFs; commit `docs/SOURCES.md`
+- [ ] `embeddings/base.py` + local `BAAI/bge-small-en-v1.5` (384-dim) implementation
+- [ ] Postgres tables `documents` & `chunks` (HNSW on `embedding`, GIN on `tsvector`)
+- [ ] Idempotent PDF ingestion (content hash, page numbers, chunking ablation across >= 2 settings)
+- [ ] Hybrid retrieval (cosine + Postgres FTS + RRF) + cross-encoder reranker (`BAAI/bge-reranker-base`)
+- [ ] Hand-written `eval/retrieval_eval.jsonl` (25–40 grounded Q→doc+page pairs)
+- [ ] Eval 4 configs (vector / text / hybrid RRF / hybrid + rerank), log to MLflow, commit `results/sprint4_retrieval.json`
+- [ ] API endpoints: `GET /api/v1/knowledge/search?q=...&k=5`, `GET /api/v1/knowledge/documents`
+- [ ] Tests: ingestion idempotency, retrieval returns k results with required fields, license never null
+- [ ] Minimal Knowledge Search UI panel in dashboard
+
+---
+
 ## In progress
-- None (Slice 1 live Postgres verification + all Sprint 2 deliverables verified and complete).
+- Sprint 4 Step 1: downloading & license-auditing open-access PHM/turbofan papers.
 
 ## Blocked
 - `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.
@@ -74,8 +95,7 @@
 ## Known issues / tech debt
 - `make` CLI is not installed on Windows (PowerShell commands documented in `README.md`).
 - LSTM / TCN deep sequence comparison skipped (baseline tree + linear models only).
-- MLflow tracking DB (`mlflow_tracking/mlflow.db`) is local-only and gitignored (committed export `results/sprint2_metrics.json` pending Step 0).
-- Anomaly eval (`early_vs_late_roc_auc`) was circular — evaluated on the early-life cycles used to fit the detector (Spearman vs true RUL on held-out engines pending Step 0).
+- MLflow tracking DB (`mlflow_tracking/mlflow.db`) is local-only and gitignored (Sprint 2 metrics now exported to committed `results/sprint2_metrics.json`).
 - Health Index weights (`0.70` RUL / `0.30` anomaly) are heuristic and unvalidated.
 - Frontend production bundle is `600.58 kB` (Recharts; code-splitting deferred).
 - `recharts@2.15.4` and `eslint@9.39.5` emitted npm deprecation notices; `npm` flagged `esbuild@0.25.12` postinstall script under `allowScripts`.

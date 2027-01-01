@@ -174,3 +174,21 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: 3 extra near-constant-derived features remain in the feature set unless GroupKFold justifies dropping them.
 - Files touched: `docs/DECISIONS.md`, `docs/PROGRESS.md`
 - Status: active (supersedes D-012)
+
+### D-020 | 2027-01-01 | Supersede D-014 — Held-out Spearman anomaly evaluation justifies Isolation Forest operationally
+- Context: `D-014` cited `early_vs_late_roc_auc` computed partly on the same train early-life cycles (`cycle <= 30`) used to fit the detector (circular check). Replaced with held-out Spearman correlation between anomaly score and true raw RUL on the 100 unseen FD001 test engines (`results/sprint2_metrics.json`).
+- Options considered: A) Isolation Forest (test last-cycle Spearman `ρ = -0.7911`, `p = 1.20e-22`, all cycles `ρ = -0.2777`) / B) One-Class SVM (test last-cycle Spearman `ρ = -0.7933`, `p = 7.59e-23`, all cycles `ρ = -0.2791`)
+- Decision: A — keep `IsolationForest` as primary detector.
+- Why: Both detectors have virtually identical held-out rank correlation with true RUL (`Δρ = 0.0022`). `IsolationForest` is chosen honestly for operational simplicity, fast linear-time scoring, and lower sensitivity to RBF kernel bandwidth when scaling to multi-condition subsets (FD002–FD004), NOT because of the circular early-vs-late AUC.
+- Tradeoffs / what we gave up: Neither detector is calibrated as a failure probability; `all_cycles` correlation (`-0.28`) is much weaker than end-of-life (`-0.79`) because healthy early/mid cycles have flat degradation.
+- Files touched: `backend/ml/sprint2_cleanup.py`, `results/sprint2_metrics.json`, `README.md`, `docs/PROGRESS.md`
+- Status: active (supersedes D-014)
+
+### D-021 | 2027-01-01 | 5-fold GroupKFold confirms LightGBM vs XGBoost and `s6` keep/drop are within fold noise
+- Context: Single 80/20 engine split (`D-013`) showed LightGBM beating XGBoost by only `0.0017` val RMSE. Added 5-fold `GroupKFold` grouped by `engine_id` to test robustness.
+- Options considered: A) Switch winner to XGBoost based on slightly lower CV mean (`17.1068` vs `17.1791`) / B) Retain current `lightgbm__keep_s6` model and explicitly report the overlap
+- Decision: B — retain `lightgbm__keep_s6` without re-tuning against test; document that all 4 configs overlap well within 1 std (`±0.72–0.86` cycles).
+- Why: `cv5__lightgbm__keep_s6` (`17.1791 ± 0.7201`), `cv5__lightgbm__drop_s6` (`17.1902 ± 0.7967`), `cv5__xgboost__keep_s6` (`17.1068 ± 0.8357`), and `cv5__xgboost__drop_s6` (`17.1107 ± 0.8641`) are statistically indistinguishable within noise. Switching winners based on `0.07` RMSE inside `±0.8` std would be noise chasing.
+- Tradeoffs / what we gave up: Marginally higher CV mean than XGBoost (within 0.1σ).
+- Files touched: `backend/ml/sprint2_cleanup.py`, `results/sprint2_metrics.json`, `README.md`, `docs/PROGRESS.md`
+- Status: active
