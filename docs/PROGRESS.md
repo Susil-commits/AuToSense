@@ -1,0 +1,68 @@
+# AutoSense AI — Progress Tracker
+
+- **Last updated:** 2027-01-01
+- **Current sprint:** Slice 1 (Scaffold → FD001 ETL → FastAPI v1 → React Fleet Dashboard)
+- **Next 3 actions:**
+  1. Commit Slice 1 repo scaffold, tracking docs, and LLM provider interface.
+  2. Build FD001 download script, Polars + Pandera Bronze/Silver/Gold ETL, and schema tests.
+  3. Build Postgres schema, FastAPI v1 endpoints, API tests, and React Fleet Dashboard.
+
+---
+
+## Slice 1 — Foundation & Vertical Slice (FD001)
+
+### Repo Scaffold & Tracking
+- [x] Inspect host tools (git, uv, Python 3.12.13, node v24, npm 11, Docker Compose v5.7; `make` absent) — verified via terminal check
+- [x] Scaffold repo (`backend/`, `frontend/`, `data/`, `notebooks/`, `docker-compose.yml`, `Makefile`, `.env.example`, `.gitignore`, `README.md`, `backend/llm/`) — verified with `uv sync --directory backend --python 3.12` and `ruff check .` (passed)
+- [x] Initialize `docs/DECISIONS.md` and `docs/PROGRESS.md` in git — committed in scaffold commit
+
+### Sprint 1 — FD001 Data Engineering (Polars + Pandera + Postgres)
+- [ ] Download script for NASA C-MAPSS FD001
+- [ ] Polars ETL: Raw → Bronze → Silver → Gold Parquet
+- [ ] Pandera schema validation at Bronze, Silver, and Gold layers
+- [ ] Drop constant/near-constant sensors and document real variance audit in `DECISIONS.md` & `data/metadata/`
+- [ ] Rolling-window features + clipped RUL labels in Gold
+- [ ] Commit splits/metadata only (`data/metadata/`), keep raw CSVs gitignored
+- [ ] Pandera validation tests (`backend/tests/test_etl_schemas.py`)
+- [ ] Load engines & sensor readings into PostgreSQL 16 + pgvector
+
+### Sprint 9 (Slice 1 subset) — FastAPI v1
+- [ ] SQLAlchemy models + `backend/db/init.sql` (Postgres 16 + pgvector)
+- [ ] `GET /api/v1/engines`
+- [ ] `GET /api/v1/engines/{id}`
+- [ ] `GET /api/v1/engines/{id}/telemetry`
+- [ ] API tests (one per endpoint)
+
+### Sprint 9 (Slice 1 subset) — React Fleet Dashboard
+- [ ] Vite + React + TypeScript + Tailwind + shadcn/ui + Recharts setup
+- [ ] Dark ops-center Fleet Dashboard consuming real FastAPI endpoints (no hardcoded JSON)
+- [ ] Engine telemetry detail view (Recharts) consuming `/api/v1/engines/{id}/telemetry`
+- [ ] Frontend build & lint pass
+
+### End-to-End Verification
+- [ ] `docker compose up -d postgres` healthy
+- [ ] `make etl` / PowerShell equivalent loads FD001 into Postgres
+- [ ] `make dev` / PowerShell equivalent shows real FD001 engines in browser
+
+---
+
+## In progress
+- Scaffolding repository and tracking documents (Commit 1).
+
+## Blocked
+- Docker daemon (`dockerDesktopLinuxEngine`) is not running on host; `docker compose up` cannot be verified until Docker Desktop is started.
+- `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.
+
+## Known issues / tech debt
+- Slice 1 engines have no ML predictions yet; `status` will be reported honestly (e.g., `unscored`) until Sprint 2 trains RUL/anomaly models.
+- `shadcn_ui - The Foundation for your Design System.html` (86 MB) sits in repo root and is gitignored (kept untouched locally).
+
+## Not started
+- Sprint 2: ML models (XGBoost/LightGBM RUL, Isolation Forest anomaly, SHAP, MLflow)
+- Sprint 3: Streaming (Redpanda producer/consumer/replay)
+- Sprint 4: RAG knowledge base (`pgvector` hybrid retrieval + reranker)
+- Sprint 5-6: LangGraph agent + HITL approval + deterministic safety rules
+- Sprint 7: LoRA/QLoRA fine-tuning experiment
+- Sprint 8: Observability (Langfuse + Prometheus/Grafana)
+- Sprint 9 (remaining): Explainability, AI Investigator, Recommendation, Observability screens
+- Sprint 10: CI/CD + selective cloud deployment
