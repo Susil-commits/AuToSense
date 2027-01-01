@@ -93,3 +93,12 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Slightly brighter secondary labels than the original `#6B7280` token.
 - Files touched: `frontend/src/index.css`, `frontend/tailwind.config.js`, `frontend/src/components/ui/badge.tsx`, `frontend/src/components/fleet/StatusBadge.tsx`, `frontend/src/components/fleet/TelemetryPanel.tsx`
 - Status: active
+
+### D-011 | 2027-01-01 | Live Postgres verification, index alignment, and CI housekeeping
+- Context: Completed Slice 1 live verification against `pgvector/pgvector:pg16` (Docker Desktop), live FastAPI (`:8000`), and live Vite + headless Edge DOM (`:5173`). While no runtime SQL errors occurred between SQLite and Postgres 16, `models.py` declared `idx_sensor_readings_engine_cycle_desc` ascending while `init.sql` created it `DESC`.
+- Options considered: A) Leave ORM index ascending / B) Declare `SensorReading.cycle.desc()` to match `init.sql`
+- Decision: B — aligned ORM index direction with `init.sql`, added `.github/workflows/ci.yml` (`ruff`, `pytest`, frontend `eslint`, `tsc + vite build`), and moved the 86 MB HTML snapshot outside the repo root.
+- Why: Keeps ORM-generated schemas consistent with `init.sql` and ensures every push is CI-verified.
+- Tradeoffs / what we gave up: CI runs backend API tests on SQLite fixture (no Postgres service container yet in CI).
+- Files touched: `backend/db/models.py`, `.github/workflows/ci.yml`, `.gitignore`, `docs/PROGRESS.md`
+- Status: active

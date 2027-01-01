@@ -32,9 +32,6 @@ data/silver/*
 data/gold/*
 !data/gold/.gitkeep
 
-# Local reference snapshot (86MB HTML file, never commit)
-shadcn_ui - The Foundation for your Design System.html
-
 # OS / IDE
 .DS_Store
 Thumbs.db

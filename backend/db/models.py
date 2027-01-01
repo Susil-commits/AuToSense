@@ -52,7 +52,6 @@ class SensorReading(Base):
     __table_args__ = (
         UniqueConstraint("engine_id", "cycle", name="uq_sensor_readings_engine_cycle"),
         CheckConstraint("cycle >= 1", name="ck_sensor_readings_cycle"),
-        Index("idx_sensor_readings_engine_cycle_desc", "engine_id", "cycle"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -93,3 +92,10 @@ class SensorReading(Base):
         default=lambda: datetime.now(timezone.utc),
         server_default=func.now(),
     )
+
+
+Index(
+    "idx_sensor_readings_engine_cycle_desc",
+    SensorReading.engine_id,
+    SensorReading.cycle.desc(),
+)
