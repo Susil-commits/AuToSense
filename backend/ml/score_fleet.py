@@ -20,6 +20,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from db.models import Base, Engine, EngineExplanation, Prediction
 from db.session import SessionLocal, engine
+from domain.sensor_names import describe_feature
 from etl.config import RUL_CLIP, SUBSET
 from ml.config import (
     ARTIFACTS_DIR,
@@ -58,12 +59,15 @@ def _compute_shap_matrix(
 def _build_caption(top_features: list[dict[str, Any]], predicted_rul: float, capped: bool) -> str:
     if not top_features:
         return "No feature attributions available for this prediction."
-    f1 = top_features[0]["feature"]
-    f2 = top_features[1]["feature"] if len(top_features) > 1 else None
+    f1 = describe_feature(top_features[0]["feature"])
+    f2 = describe_feature(top_features[1]["feature"]) if len(top_features) > 1 else None
     rul_label = f"{int(round(predicted_rul))}+" if capped else f"{predicted_rul:.1f}"
     if f2:
-        return f"{f1} and {f2} are the largest contributors to this {rul_label}-cycle RUL estimate."
-    return f"{f1} is the largest contributor to this {rul_label}-cycle RUL estimate."
+        return (
+            f"The {f1} and the {f2} are the largest contributors "
+            f"to this {rul_label}-cycle RUL estimate."
+        )
+    return f"The {f1} is the largest contributor to this {rul_label}-cycle RUL estimate."
 
 
 def main() -> dict[str, Any]:

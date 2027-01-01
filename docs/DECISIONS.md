@@ -165,3 +165,12 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Live API smoke tests were deferred; keys pasted in plaintext chat should be rotated by the user.
 - Files touched: `backend/llm/groq.py`, `backend/llm/factory.py`, `backend/llm/__init__.py`, `backend/tests/test_llm_providers.py`, `.env.example`
 - Status: active
+
+### D-019 | 2027-01-01 | Supersede D-012 — `s6` ablation shows no measurable difference (within noise)
+- Context: `D-012` previously framed `s6` val RMSE deltas (`0.01–0.08` cycles on a 20-engine validation split) as "improved slightly." That overstates differences that are well within split noise.
+- Options considered: A) Keep `s6` by default / B) Drop `s6`
+- Decision: A — no measurable difference (val RMSE deltas of `0.01–0.08` on 20 engines, within noise); kept `s6` by default.
+- Why: Single 20-engine split lacks statistical power to distinguish `0.01–0.08` RMSE deltas; verified further via 5-fold GroupKFold in Step 0 (`D-021`).
+- Tradeoffs / what we gave up: 3 extra near-constant-derived features remain in the feature set unless GroupKFold justifies dropping them.
+- Files touched: `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Status: active (supersedes D-012)

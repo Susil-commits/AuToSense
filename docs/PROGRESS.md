@@ -51,7 +51,7 @@
 
 - [x] Add ML dependencies (`scikit-learn`, `xgboost`, `lightgbm`, `shap`, `mlflow`, `joblib`, `pandas`, `numpy`) via `uv add --directory backend`
 - [x] Baseline RUL models on FD001 (`LinearRegression`, `RandomForest`, `XGBoost`, `LightGBM`) trained on 80 fit / tuned on 20 val (`D-008`) — 8 MLflow runs completed
-- [x] `s6` ablation (kept vs dropped) logged and decided from val data (`D-012`) — keeping `s6` improved val RMSE for all 3 tree models
+- [x] `s6` ablation (kept vs dropped) logged and decided from val data (`D-019`, superseding `D-012`) — no measurable difference (val RMSE deltas of `0.01–0.08` on 20 engines, within noise); kept `s6` by default
 - [x] Refit best model (`lightgbm__keep_s6`) on all 100 train engines and evaluate on official FD001 test set (`D-013`) — clipped-125 RMSE `16.2155` / MAE `11.9438` / NASA `563.45` (`4ee57db2283f43239d41262c21d2c87c`)
 - [x] All runs logged to MLflow (`mlflow_tracking/mlflow.db`) with params, metrics, feature list, model artifact, and git commit hash (`f7b7d14`)
 - [x] Anomaly detection (`IsolationForest` on early-life `cycle <= 30` only, ROC-AUC `0.9922`) vs `OneClassSVM` (`0.9979`) logged to MLflow (`D-014`)
@@ -72,8 +72,15 @@
 - `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.
 
 ## Known issues / tech debt
-- `recharts@2.15.4` and `eslint@9.39.5` emitted npm deprecation notices; Vite bundle chunk is 594 kB (Recharts). Code-splitting and Recharts v3 upgrade are deferred.
-- `npm` flagged `esbuild@0.25.12` postinstall script under `allowScripts` notice (build still succeeded).
+- `make` CLI is not installed on Windows (PowerShell commands documented in `README.md`).
+- LSTM / TCN deep sequence comparison skipped (baseline tree + linear models only).
+- MLflow tracking DB (`mlflow_tracking/mlflow.db`) is local-only and gitignored (committed export `results/sprint2_metrics.json` pending Step 0).
+- Anomaly eval (`early_vs_late_roc_auc`) was circular — evaluated on the early-life cycles used to fit the detector (Spearman vs true RUL on held-out engines pending Step 0).
+- Health Index weights (`0.70` RUL / `0.30` anomaly) are heuristic and unvalidated.
+- Frontend production bundle is `600.58 kB` (Recharts; code-splitting deferred).
+- `recharts@2.15.4` and `eslint@9.39.5` emitted npm deprecation notices; `npm` flagged `esbuild@0.25.12` postinstall script under `allowScripts`.
+- Local `.env` currently points `POSTGRES_HOST` at an unreachable Supabase pooler tenant (`ENOTFOUND`); Sprint 4 local verification runs against Docker `pgvector/pgvector:pg16` via env override without overwriting `.env`.
+- LLM provider API keys and Supabase password were pasted in chat earlier — user should rotate all three.
 
 ## Not started
 - Sprint 3: Streaming (Redpanda producer/consumer/replay)
