@@ -156,3 +156,12 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Switching the dashboard filter to `TRAIN` displays `UNSCORED` rows (intentionally honest).
 - Files touched: `backend/ml/score_fleet.py`, `backend/db/init.sql`, `backend/db/models.py`
 - Status: active
+
+### D-018 | 2027-01-01 | Add GroqProvider and `LLM_PROVIDER` factory alongside GeminiProvider
+- Context: User provided `GROQ_API_KEY` / `GROQ_MODEL=openai/gpt-oss-120b` alongside `GEMINI_API_KEY` in local `.env` (gitignored).
+- Options considered: A) Replace GeminiProvider with Groq / B) Keep GeminiProvider and add GroqProvider behind `LLMProvider`, selected via `LLM_PROVIDER` env var (`gemini` | `groq`)
+- Decision: B — implemented `GroqProvider` over Groq's OpenAI-compatible Chat Completions API via `httpx` (no extra SDK dependency) and `get_llm_provider()` factory. All keys remain strictly in `.env`; `.env.example` contains placeholders only.
+- Why: Preserves provider swappability while allowing fast iteration on Groq or Gemini without touching future agent code.
+- Tradeoffs / what we gave up: Live API smoke tests were deferred; keys pasted in plaintext chat should be rotated by the user.
+- Files touched: `backend/llm/groq.py`, `backend/llm/factory.py`, `backend/llm/__init__.py`, `backend/tests/test_llm_providers.py`, `.env.example`
+- Status: active
