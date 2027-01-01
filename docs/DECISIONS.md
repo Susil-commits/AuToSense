@@ -84,3 +84,12 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Dashboard initially displays neutral `UNSCORED` badges rather than green/amber/red until Sprint 2.
 - Files touched: `backend/db/init.sql`, `backend/db/models.py`, `backend/etl/load_db.py`, `backend/api/schemas.py`
 - Status: active
+
+### D-010 | 2027-01-01 | Boost `--text-muted` to `#94A3B8` and pair status colors with glyphs
+- Context: `implementation_plan.md` specifies `--text-muted: #6B7280` on `--surface: #131722` (~3.6:1 contrast ratio, below WCAG AA 4.5:1 for small ops-table labels) and relies heavily on red/amber/green indicators.
+- Options considered: A) Keep `#6B7280` verbatim / B) Raise `--text-muted` to `#94A3B8` (~6.2:1) and pair every status badge with a distinct glyph (`●`, `▲`, `✕`, `○`) + label
+- Decision: B — `#94A3B8` muted text, glyph+label badges, neutral `UNSCORED` badge for Slice 1, and non-status muted hues for Recharts sensor lines so red/amber/green stay strictly reserved for health states.
+- Why: Improves legibility in dense dark ops tables and prevents colorblind ambiguity without abandoning the industrial-technical dark palette.
+- Tradeoffs / what we gave up: Slightly brighter secondary labels than the original `#6B7280` token.
+- Files touched: `frontend/src/index.css`, `frontend/tailwind.config.js`, `frontend/src/components/ui/badge.tsx`, `frontend/src/components/fleet/StatusBadge.tsx`, `frontend/src/components/fleet/TelemetryPanel.tsx`
+- Status: active
