@@ -1,4 +1,4 @@
--- AutoSense AI — Slice 1 PostgreSQL 16 + pgvector schema
+-- AutoSense AI — PostgreSQL 16 + pgvector schema (Slice 1 + Sprint 2)
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS engines (
@@ -46,3 +46,34 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
 
 CREATE INDEX IF NOT EXISTS idx_sensor_readings_engine_cycle_desc
     ON sensor_readings (engine_id, cycle DESC);
+
+CREATE TABLE IF NOT EXISTS predictions (
+    id            BIGSERIAL PRIMARY KEY,
+    engine_id     VARCHAR(32) NOT NULL REFERENCES engines(id) ON DELETE CASCADE,
+    cycle         INT NOT NULL CHECK (cycle >= 1),
+    predicted_rul DOUBLE PRECISION NOT NULL CHECK (predicted_rul >= 0),
+    is_rul_capped BOOLEAN NOT NULL DEFAULT FALSE,
+    anomaly_score DOUBLE PRECISION NOT NULL CHECK (anomaly_score >= 0 AND anomaly_score <= 1),
+    health_index  DOUBLE PRECISION NOT NULL CHECK (health_index >= 0 AND health_index <= 100),
+    model_version VARCHAR(100) NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_predictions_engine_cycle_version UNIQUE (engine_id, cycle, model_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_predictions_engine_cycle_desc
+    ON predictions (engine_id, cycle DESC);
+
+CREATE TABLE IF NOT EXISTS engine_explanations (
+    id            BIGSERIAL PRIMARY KEY,
+    engine_id     VARCHAR(32) NOT NULL REFERENCES engines(id) ON DELETE CASCADE,
+    cycle         INT NOT NULL CHECK (cycle >= 1),
+    model_version VARCHAR(100) NOT NULL,
+    base_value    DOUBLE PRECISION NOT NULL,
+    top_features  JSONB NOT NULL,
+    caption       TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_engine_explanations_engine_cycle_version UNIQUE (engine_id, cycle, model_version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_engine_explanations_engine_cycle_desc
+    ON engine_explanations (engine_id, cycle DESC);

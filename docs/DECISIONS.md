@@ -102,3 +102,57 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: CI runs backend API tests on SQLite fixture (no Postgres service container yet in CI).
 - Files touched: `backend/db/models.py`, `.github/workflows/ci.yml`, `.gitignore`, `docs/PROGRESS.md`
 - Status: active
+
+### D-012 | 2027-01-01 | `s6` ablation kept `s6` based on FD001 val RMSE (all 3 tree models improved slightly)
+- Context: `D-006` flagged `s6` (`n_unique=2`, `std=0.001389`) for ablation before locking the model feature set.
+- Options considered: A) Keep `s6` (+ `s6_roll_mean`, `s6_roll_std`; 47 features) / B) Drop `s6` (44 features)
+- Decision: A — keep `s6` (selected on 20-engine val split, never test).
+- Why: Dropping `s6` hurt val RMSE for all three tree models: Random Forest `+0.0134` (`19.1602 → 19.1736`), XGBoost `+0.0569` (`18.3555 → 18.4124`), LightGBM `+0.0770` (`18.3538 → 18.4308`). It only helped Linear Regression (`-0.0599`). Mean `s6` SHAP share on test predictions is `1.228%` (minor, non-dominating).
+- Tradeoffs / what we gave up: 3 extra near-constant-derived features; negligible noise on tree models.
+- Files touched: `backend/ml/train_rul.py`, `backend/ml/config.py`, `backend/ml/score_fleet.py`
+- Status: active
+
+### D-013 | 2027-01-01 | Selected `lightgbm__keep_s6` on val RMSE and refit on all 100 train engines before final test evaluation
+- Context: Evaluated 4 baseline models × 2 `s6` variants on the 80 train-fit / 20 train-val engine split (`D-008`). No test tuning permitted.
+- Options considered: A) Evaluate the 80-engine val model on test directly / B) Refit the winning architecture (`lightgbm__keep_s6`) on all 100 train engines before single evaluation on official FD001 test last-cycles / C) Pick `xgboost__keep_s6` for lower val NASA score (`37357.76` vs `40065.78`)
+- Decision: B with `lightgbm__keep_s6` (val RMSE `18.3538`, MLflow `4974f65507ca4eb6a12d934ee4dc3f34`). Refit run `4ee57db2283f43239d41262c21d2c87c` (`fd001-lightgbm-keep_s6-f7b7d14`) achieved official FD001 test RMSE `16.2155` (MAE `11.9438`, NASA `563.45`) vs clipped-125 target, and RMSE `17.4972` (MAE `13.0138`, NASA `612.10`) vs raw unclipped `RUL_FD001.txt`.
+- Why: Primary selection metric was val RMSE (fixed before viewing test). Refitting on all 100 train engines uses 25% more failure trajectories without leaking test labels. Note honestly that `xgboost__keep_s6` (`3a6b191a1fb844b1a73eaad068aad382`) was virtually tied on val RMSE (`18.3555`, Δ=`0.0017`) and achieved lower val NASA score (`37357.76`).
+- Tradeoffs / what we gave up: Did not evaluate a deep sequence model (LSTM/TCN) in Sprint 2; left as future stretch comparison.
+- Files touched: `backend/ml/train_rul.py`, `README.md`
+- Status: active
+
+### D-014 | 2027-01-01 | Anomaly detector trained on early-life cycles (`cycle <= 30`) only; Isolation Forest primary
+- Context: Need an unsupervised degradation signal independent of the RUL regressor. Shortest FD001 train engine runs `128` cycles, so cycles `1..30` represent `< 24%` of engine life.
+- Options considered: A) Isolation Forest (`777583b5a4044d96aca8b89f607472a9`, early-vs-late ROC-AUC `0.9922`, gap `0.1599`) / B) One-Class SVM (`ecd2ae977d4d4f42a2bbf710fe4c12aa`, early-vs-late ROC-AUC `0.9979`, gap `8.4242`)
+- Decision: A — `IsolationForest` with `StandardScaler` as primary model, normalized monotonically to `[0, 1]` using train early-life `p5` (`-0.100284`) and late-life `p95` (`0.134938`).
+- Why: Matches the engineering plan, scales linearly to future streaming/multi-condition datasets (FD002–FD004), and produces smooth bounded scores. Caveat: early-vs-late ROC-AUC is computed on train early-life cycles used to fit the detector, so it is an optimistic separation sanity check rather than an out-of-sample classification score.
+- Tradeoffs / what we gave up: Slightly lower FD001 early-vs-late AUC than One-Class SVM (`0.9922` vs `0.9979`).
+- Files touched: `backend/ml/train_anomaly.py`, `backend/ml/config.py`, `backend/ml/health_index.py`
+- Status: active
+
+### D-015 | 2027-01-01 | Deterministic 0–100 Health Index formula (`70%` RUL + `30%` anomaly)
+- Context: Ops dashboard needs a single intuitive composite score grounded strictly in ML outputs.
+- Options considered: A) RUL-only percentage / B) Equal 50/50 split / C) `100 * (0.70 * clip(pred_rul / 125, 0, 1) + 0.30 * (1 - clip(anomaly_score, 0, 1)))`
+- Decision: C — rounded to 2 decimal places and clamped to `[0, 100]`.
+- Why: Keeps predicted remaining life dominant while allowing sharp early anomaly spikes to pull health downward before the RUL regressor catches up. Fully deterministic and auditable.
+- Tradeoffs / what we gave up: Weights (`0.70` / `0.30`) are engineering priors, not calibrated failure probabilities.
+- Files touched: `backend/ml/health_index.py`, `backend/ml/config.py`
+- Status: active
+
+### D-016 | 2027-01-01 | Rule-based status thresholds and `125+` capped RUL flag
+- Context: Need to map scored engines to `healthy` / `warning` / `critical` without pretending the `125`-cycle piecewise-linear cap is exact remaining life.
+- Options considered: A) Learned classifier / B) Explicit rule thresholds in `backend/ml/config.py`
+- Decision: B — `critical` if `predicted_rul < 30` OR `health_index < 40`; `warning` if `predicted_rul < 75` OR `health_index < 70`; `healthy` otherwise. Any prediction with raw/clipped RUL `>= 124.5` sets `is_rul_capped=True` and API `rul_display="125+"`.
+- Why: Keeps safety-critical status transitions deterministic and auditable; avoids misleading operators when an engine is at the flat early-life plateau of the training target.
+- Tradeoffs / what we gave up: Thresholds are domain-heuristic rules rather than cost-optimized from maintenance economics.
+- Files touched: `backend/ml/config.py`, `backend/ml/health_index.py`, `backend/ml/metrics.py`, `backend/api/schemas.py`, `backend/api/routers/engines.py`
+- Status: active
+
+### D-017 | 2027-01-01 | Score only the 100 official FD001 test engines; keep train engines `unscored`
+- Context: Writing predictions for train engines used to fit the final refit model would show optimistic in-sample predictions on the dashboard.
+- Options considered: A) Score all 200 engines (train + test) / B) Score only the 100 out-of-sample test engines (`FD001-T001`..`FD001-T100`) and leave train reference trajectories `unscored`
+- Decision: B — `predictions` and `engine_explanations` store the 100 test engines (keyed uniquely by `(engine_id, cycle, model_version)`), giving `healthy=61`, `warning=12`, `critical=27`, `capped (125+)=3`.
+- Why: Eliminates in-sample overfitting illusion in the ops console and matches the official FD001 evaluation population.
+- Tradeoffs / what we gave up: Switching the dashboard filter to `TRAIN` displays `UNSCORED` rows (intentionally honest).
+- Files touched: `backend/ml/score_fleet.py`, `backend/db/init.sql`, `backend/db/models.py`
+- Status: active

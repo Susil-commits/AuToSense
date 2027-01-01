@@ -32,6 +32,12 @@ data/silver/*
 data/gold/*
 !data/gold/.gitkeep
 
+# MLflow local tracking store & trained model binaries
+mlflow_tracking/
+mlruns/
+*.db
+backend/artifacts/
+
 # OS / IDE
 .DS_Store
 Thumbs.db

@@ -49,19 +49,19 @@
 
 ## Sprint 2 — RUL + Anomaly + Health Index + SHAP + MLflow
 
-- [ ] Add ML dependencies (`scikit-learn`, `xgboost`, `lightgbm`, `shap`, `mlflow`, `joblib`)
-- [ ] Baseline RUL models on FD001 (`LinearRegression`, `RandomForest`, `XGBoost`, `LightGBM`) trained on 80 fit / tuned on 20 val (`D-008`)
-- [ ] `s6` ablation (kept vs dropped) logged and decided from val data
-- [ ] Refit best model on all 100 train engines and evaluate on official FD001 test set (RMSE, MAE, NASA asymmetric score)
-- [ ] All runs logged to MLflow (params, metrics, feature list, model artifact, git commit hash)
-- [ ] Anomaly detection (Isolation Forest on early-life healthy cycles only) + comparison (`OneClassSVM`)
-- [ ] Composite deterministic Health Index (0–100) documented in `DECISIONS.md`
-- [ ] SHAP `TreeExplainer` top-k attributions per engine stored in Postgres (`engine_explanations`) + sanity check
-- [ ] Postgres tables `predictions` & `engine_explanations` + idempotent versioned scoring script updating `engines.status`
-- [ ] New API endpoints: `/api/v1/engines/{id}/prediction`, `/api/v1/engines/{id}/explanation`, `/api/v1/fleet/summary`
+- [x] Add ML dependencies (`scikit-learn`, `xgboost`, `lightgbm`, `shap`, `mlflow`, `joblib`, `pandas`, `numpy`) via `uv add --directory backend`
+- [x] Baseline RUL models on FD001 (`LinearRegression`, `RandomForest`, `XGBoost`, `LightGBM`) trained on 80 fit / tuned on 20 val (`D-008`) — 8 MLflow runs completed
+- [x] `s6` ablation (kept vs dropped) logged and decided from val data (`D-012`) — keeping `s6` improved val RMSE for all 3 tree models
+- [x] Refit best model (`lightgbm__keep_s6`) on all 100 train engines and evaluate on official FD001 test set (`D-013`) — clipped-125 RMSE `16.2155` / MAE `11.9438` / NASA `563.45` (`4ee57db2283f43239d41262c21d2c87c`)
+- [x] All runs logged to MLflow (`mlflow_tracking/mlflow.db`) with params, metrics, feature list, model artifact, and git commit hash (`f7b7d14`)
+- [x] Anomaly detection (`IsolationForest` on early-life `cycle <= 30` only, ROC-AUC `0.9922`) vs `OneClassSVM` (`0.9979`) logged to MLflow (`D-014`)
+- [x] Composite deterministic Health Index (0–100) documented in `DECISIONS.md` (`D-015`) and implemented in `backend/ml/health_index.py`
+- [x] SHAP `TreeExplainer` top-10 attributions per engine stored in Postgres (`engine_explanations`) + sanity check (0 dropped sensors leaked; top-1: `s3_roll_mean` on 67/100 engines; mean `s6` share `1.228%`)
+- [x] Postgres tables `predictions` & `engine_explanations` + idempotent versioned scoring script (`ml.score_fleet`) — **verified on live Postgres**: ran twice, `predictions=100`, `engine_explanations=100` (`healthy=61`, `warning=12`, `critical=27`, `capped 125+=3`, train `unscored=100`)
+- [x] New API endpoints: `/api/v1/engines/{id}/prediction`, `/api/v1/engines/{id}/explanation`, `/api/v1/fleet/summary` — verified via `pytest` (SQLite fixture); live Postgres curl next after uvicorn reload
 - [ ] Updated React UI: real status tiles/badges, RUL (`125+` cap indicator) & health columns, RUL card, anomaly badge, radial health gauge, SHAP horizontal bar chart + caption
-- [ ] Tests: metric sanity, scoring idempotency, one API test per new endpoint
-- [ ] Update `README.md` metrics table with real MLflow run IDs
+- [x] Tests: metric sanity, scoring idempotency, one API test per new endpoint (`backend/tests/test_ml_and_sprint2_api.py`) — 18/18 total backend tests passed via `pytest -v`
+- [x] Update `README.md` metrics table with real MLflow run IDs
 
 ---
 

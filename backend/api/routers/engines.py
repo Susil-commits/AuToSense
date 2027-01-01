@@ -1,4 +1,4 @@
-"""Engine and telemetry REST endpoints (/api/v1/engines/*)."""
+"""Engine, prediction, explanation, and telemetry endpoints (/api/v1/engines/*)."""
 
 from __future__ import annotations
 
@@ -8,12 +8,15 @@ from sqlalchemy.orm import Session
 
 from api.schemas import (
     EngineDetail,
+    EngineExplanationResponse,
     EngineListResponse,
+    EnginePredictionResponse,
     EngineSummary,
     EngineTelemetryResponse,
+    ShapFeatureAttribution,
     TelemetryPoint,
 )
-from db.models import Engine, SensorReading
+from db.models import Engine, EngineExplanation, Prediction, SensorReading
 from db.session import get_db
 from etl.config import SENSOR_COLUMNS
 
@@ -27,6 +30,28 @@ def _active_sensors_for_engine(db: Session, engine_id: str) -> list[str]:
     if not row:
         return []
     return [col for col in SENSOR_COLUMNS if row[col] and row[col] > 0]
+
+
+def _latest_predictions_map(db: Session, engine_ids: list[str]) -> dict[str, Prediction]:
+    """Fetch latest stored Prediction per engine_id without N+1 queries."""
+    if not engine_ids:
+        return {}
+    rows = db.scalars(
+        select(Prediction)
+        .where(Prediction.engine_id.in_(engine_ids))
+        .order_by(Prediction.engine_id.asc(), Prediction.cycle.desc(), Prediction.created_at.desc())
+    ).all()
+    latest: dict[str, Prediction] = {}
+    for row in rows:
+        if row.engine_id not in latest:
+            latest[row.engine_id] = row
+    return latest
+
+
+def _format_rul_display(predicted_rul: float, is_capped: bool) -> str:
+    if is_capped:
+        return f"{int(round(predicted_rul))}+"
+    return f"{predicted_rul:.1f}"
 
 
 @router.get("", response_model=EngineListResponse)
@@ -46,18 +71,37 @@ def list_engines(
     stmt = stmt.order_by(Engine.id.asc())
 
     engines = db.scalars(stmt).all()
+    pred_map = _latest_predictions_map(db, [e.id for e in engines])
+
     counts: dict[str, int] = {
         "healthy": 0,
         "warning": 0,
         "critical": 0,
         "unscored": 0,
     }
+    summaries: list[EngineSummary] = []
     for eng in engines:
         counts[eng.status] = counts.get(eng.status, 0) + 1
+        pred = pred_map.get(eng.id)
+        summaries.append(
+            EngineSummary(
+                id=eng.id,
+                dataset=eng.dataset,
+                split=eng.split,  # type: ignore[arg-type]
+                unit_id=eng.unit_id,
+                status=eng.status,  # type: ignore[arg-type]
+                last_cycle=eng.last_cycle,
+                predicted_rul=pred.predicted_rul if pred else None,
+                is_rul_capped=bool(pred.is_rul_capped) if pred else False,
+                anomaly_score=pred.anomaly_score if pred else None,
+                health_index=pred.health_index if pred else None,
+                model_version=pred.model_version if pred else None,
+            )
+        )
 
     return EngineListResponse(
-        engines=[EngineSummary.model_validate(e) for e in engines],
-        total=len(engines),
+        engines=summaries,
+        total=len(summaries),
         counts_by_status=counts,
     )
 
@@ -73,6 +117,7 @@ def get_engine(engine_id: str, db: Session = Depends(get_db)) -> EngineDetail:
         or 0
     )
     active_sensors = _active_sensors_for_engine(db, engine_id)
+    pred = _latest_predictions_map(db, [engine_id]).get(engine_id)
 
     return EngineDetail(
         id=eng.id,
@@ -81,9 +126,74 @@ def get_engine(engine_id: str, db: Session = Depends(get_db)) -> EngineDetail:
         unit_id=eng.unit_id,
         status=eng.status,  # type: ignore[arg-type]
         last_cycle=eng.last_cycle,
+        predicted_rul=pred.predicted_rul if pred else None,
+        is_rul_capped=bool(pred.is_rul_capped) if pred else False,
+        anomaly_score=pred.anomaly_score if pred else None,
+        health_index=pred.health_index if pred else None,
+        model_version=pred.model_version if pred else None,
         reading_count=int(reading_count),
         active_sensors=active_sensors,
         created_at=eng.created_at,
+    )
+
+
+@router.get("/{engine_id}/prediction", response_model=EnginePredictionResponse)
+def get_engine_prediction(
+    engine_id: str, db: Session = Depends(get_db)
+) -> EnginePredictionResponse:
+    eng = db.get(Engine, engine_id)
+    if eng is None:
+        raise HTTPException(status_code=404, detail=f"Engine '{engine_id}' not found")
+
+    pred = _latest_predictions_map(db, [engine_id]).get(engine_id)
+    if pred is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No prediction stored for engine '{engine_id}'",
+        )
+
+    return EnginePredictionResponse(
+        engine_id=pred.engine_id,
+        cycle=pred.cycle,
+        predicted_rul=pred.predicted_rul,
+        is_rul_capped=bool(pred.is_rul_capped),
+        rul_display=_format_rul_display(pred.predicted_rul, bool(pred.is_rul_capped)),
+        anomaly_score=pred.anomaly_score,
+        health_index=pred.health_index,
+        status=eng.status,  # type: ignore[arg-type]
+        model_version=pred.model_version,
+        created_at=pred.created_at,
+    )
+
+
+@router.get("/{engine_id}/explanation", response_model=EngineExplanationResponse)
+def get_engine_explanation(
+    engine_id: str, db: Session = Depends(get_db)
+) -> EngineExplanationResponse:
+    eng = db.get(Engine, engine_id)
+    if eng is None:
+        raise HTTPException(status_code=404, detail=f"Engine '{engine_id}' not found")
+
+    expl = db.scalars(
+        select(EngineExplanation)
+        .where(EngineExplanation.engine_id == engine_id)
+        .order_by(EngineExplanation.cycle.desc(), EngineExplanation.created_at.desc())
+        .limit(1)
+    ).first()
+    if expl is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No SHAP explanation stored for engine '{engine_id}'",
+        )
+
+    return EngineExplanationResponse(
+        engine_id=expl.engine_id,
+        cycle=expl.cycle,
+        model_version=expl.model_version,
+        base_value=expl.base_value,
+        top_features=[ShapFeatureAttribution.model_validate(item) for item in expl.top_features],
+        caption=expl.caption,
+        created_at=expl.created_at,
     )
 
 
