@@ -3,9 +3,9 @@
 - **Last updated:** 2027-01-01
 - **Current sprint:** Slice 1 (Scaffold → FD001 ETL → FastAPI v1 → React Fleet Dashboard)
 - **Next 3 actions:**
-  1. Commit Slice 1 repo scaffold, tracking docs, and LLM provider interface.
-  2. Build FD001 download script, Polars + Pandera Bronze/Silver/Gold ETL, and schema tests.
-  3. Build Postgres schema, FastAPI v1 endpoints, API tests, and React Fleet Dashboard.
+  1. Add Postgres 16 + pgvector schema, `etl/load_db.py`, FastAPI v1 endpoints, and API tests.
+  2. Build dark ops-center React Fleet Dashboard consuming real API endpoints.
+  3. Run Docker Postgres + end-to-end verification (once Docker Desktop daemon is started).
 
 ---
 
@@ -17,13 +17,13 @@
 - [x] Initialize `docs/DECISIONS.md` and `docs/PROGRESS.md` in git — committed in scaffold commit
 
 ### Sprint 1 — FD001 Data Engineering (Polars + Pandera + Postgres)
-- [ ] Download script for NASA C-MAPSS FD001
-- [ ] Polars ETL: Raw → Bronze → Silver → Gold Parquet
-- [ ] Pandera schema validation at Bronze, Silver, and Gold layers
-- [ ] Drop constant/near-constant sensors and document real variance audit in `DECISIONS.md` & `data/metadata/`
-- [ ] Rolling-window features + clipped RUL labels in Gold
-- [ ] Commit splits/metadata only (`data/metadata/`), keep raw CSVs gitignored
-- [ ] Pandera validation tests (`backend/tests/test_etl_schemas.py`)
+- [x] Download script for NASA C-MAPSS FD001 (`backend/etl/download_cmapss.py`) — ran and downloaded `train_FD001.txt` (20,631 lines), `test_FD001.txt` (13,096 lines), `RUL_FD001.txt` (100 lines)
+- [x] Polars ETL: Raw → Bronze → Silver → Gold Parquet (`backend/etl/pipeline.py`) — ran and produced all 6 Parquet files (gitignored)
+- [x] Pandera schema validation at Bronze, Silver, and Gold layers (`backend/etl/schemas.py`) — verified during live FD001 run + unit tests
+- [x] Drop constant/near-constant sensors and document real variance audit in `DECISIONS.md` (`D-006`) & `data/metadata/fd001_metadata.json` — dropped `op3`, `s1`, `s5`, `s10`, `s16`, `s18`, `s19`; kept 15 sensors including `s6`
+- [x] Rolling-window features (window=30) + clipped RUL labels (cap=125) in Gold — verified by `test_gold_clips_rul_and_computes_rolling_features` and live FD001 run
+- [x] Commit splits/metadata only (`data/metadata/`), keep raw CSVs and Parquet gitignored — verified via `git status`
+- [x] Pandera validation tests (`backend/tests/test_etl_schemas.py`) — 8/8 passed via `pytest`
 - [ ] Load engines & sensor readings into PostgreSQL 16 + pgvector
 
 ### Sprint 9 (Slice 1 subset) — FastAPI v1

@@ -39,3 +39,39 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Fresh clones must run `make etl` to materialize Parquet files locally.
 - Files touched: `.gitignore`, `data/*/.gitkeep`
 - Status: active
+
+### D-005 | 2027-01-01 | Engine ID naming scheme (`FD001-U###` / `FD001-T###`)
+- Context: `implementation_plan.md` wireframe used `FD001` and `FD042` as engine IDs, which collides with dataset subset names (`FD001`–`FD004`) and fails to distinguish train vs. test unit `1..100`.
+- Options considered: A) Raw integer `unit_id` / B) `FD001-042` / C) `FD001-U042` (train) and `FD001-T042` (test)
+- Decision: C — globally unique string key encoding dataset, split prefix (`U`/`T`), and zero-padded unit number.
+- Why: Prevents primary-key collisions when FD002–FD004 are added later and keeps train/test trajectories cleanly separated in Postgres.
+- Tradeoffs / what we gave up: Deviates from the placeholder IDs in `implementation_plan.md` Screen 1 wireframe.
+- Files touched: `backend/etl/config.py`, `backend/etl/pipeline.py`, `backend/etl/schemas.py`
+- Status: active
+
+### D-006 | 2027-01-01 | Drop strictly constant FD001 columns (op3, s1, s5, s10, s16, s18, s19); keep s6 for now
+- Context: FD001 is a single-operating-condition subset with zero-variance channels that add noise and meaningless SHAP attributions. Audit runs on train split ONLY to prevent leakage.
+- Options considered: A) Drop all 21-sensor literature blacklist blindly including `s6` / B) Programmatic threshold `n_unique <= 1 or std <= 1e-6` computed on train split
+- Decision: B — dropped `op3`, `s1`, `s5`, `s10`, `s16`, `s18`, `s19` (all `n_unique == 1`); kept 15 sensors including `s6` (`min=21.6`, `max=21.61`, `mean=21.609803`, `std=0.001389`, `n_unique=2`).
+- Why: Data-driven variance gate is reproducible and adapts automatically when FD002–FD004 are ingested (where `op3` and some sensors vary). Full train stats are saved in `data/metadata/fd001_metadata.json`.
+- Tradeoffs / what we gave up: `s6` is near-constant (only 2 values); Sprint 2 should ablate keeping vs. dropping `s6`.
+- Files touched: `backend/etl/pipeline.py`, `data/metadata/fd001_metadata.json`
+- Status: active
+
+### D-007 | 2027-01-01 | Piecewise-linear RUL clip = 125 cycles and rolling window = 30 cycles
+- Context: Early-life cycles in run-to-failure turbofan data exhibit negligible observable degradation; linear RUL targets distort regression models. Also some test trajectories have short lengths.
+- Options considered: A) Unclipped linear RUL / B) Clipped at 125 cycles (standard C-MAPSS benchmark convention) / C) Clipped at 130 cycles
+- Decision: B — `RUL_CLIP = 125`, `ROLLING_WINDOW = 30` with `min_samples=1` (and `rolling_std` null at cycle 1 filled with `0.0`), computed per `engine_id` ordered by `cycle`.
+- Why: 125 cycles is widely comparable across published C-MAPSS benchmarks and matches the 30-cycle rolling window in `implementation_plan.md`. Using `min_samples=1` avoids dropping early/short trajectories.
+- Tradeoffs / what we gave up: Early-cycle rolling stats have higher variance due to small sample sizes; cap value is configurable via `RUL_CLIP` env var for Sprint 2 tuning.
+- Files touched: `backend/etl/config.py`, `backend/etl/pipeline.py`, `data/metadata/fd001_metadata.json`, `.env.example`
+- Status: active
+
+### D-008 | 2027-01-01 | Engine-unit-level train/val split (`seed=42`, `val_fraction=0.2`)
+- Context: Splitting time-series telemetry randomly by cycle leaks future/adjacent engine states into validation.
+- Options considered: A) Random row split / B) Deterministic shuffle split by `engine_id` (80 fit / 20 val)
+- Decision: B — unit-level disjoint split saved in `data/metadata/fd001_splits.json` (`80` train-fit, `20` train-val, `100` test engines).
+- Why: Prevents temporal data leakage while keeping split membership reproducible across experiments.
+- Tradeoffs / what we gave up: Fewer independent training units (80 vs 100) during hyperparameter tuning before final refit.
+- Files touched: `backend/etl/pipeline.py`, `data/metadata/fd001_splits.json`
+- Status: active
