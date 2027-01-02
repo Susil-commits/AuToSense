@@ -1,11 +1,11 @@
 # AutoSense AI — Progress Tracker
 
-- **Last updated:** 2027-01-01
-- **Current sprint:** Sprint 4 — RAG Knowledge Base (`pgvector` hybrid retrieval + reranking)
+- **Last updated:** 2027-01-02
+- **Current sprint:** Sprint 4 — RAG Knowledge Base (`pgvector` hybrid retrieval + reranking) — COMPLETE
 - **Next 3 actions:**
-  1. Download & license-audit 25–30 open-access PHM/turbofan PDFs into `data/knowledge/raw/` and commit `docs/SOURCES.md`.
-  2. Build PDF ingestion + chunking + `BAAI/bge-small-en-v1.5` embeddings into Postgres `documents`/`chunks` (HNSW + GIN).
-  3. Hand-write 25–30 retrieval eval questions, benchmark all 4 retrieval configs (vector / FTS / hybrid RRF / hybrid + rerank), add API + minimal UI.
+  1. Start Sprint 5–6: LangGraph decision agent (`router → tools → deterministic safety rules → Gemini/Groq explanation with citations → HITL approval`).
+  2. Build SSE-streamed AI Investigator + Maintenance Recommendation UI screens.
+  3. Add HTTP 429 retry/backoff to `GroqProvider` before live agent runs.
 
 ---
 
@@ -73,21 +73,22 @@
 - [x] Fleet table already defaults to `TEST (SCORED)` (`useState("test")`), unscored train behind filter
 
 ## Sprint 4 — RAG Knowledge Base (`pgvector` hybrid retrieval + reranking)
-- [ ] Download & license-verify 25–40 open-access PHM/turbofan PDFs; commit `docs/SOURCES.md`
-- [ ] `embeddings/base.py` + local `BAAI/bge-small-en-v1.5` (384-dim) implementation
-- [ ] Postgres tables `documents` & `chunks` (HNSW on `embedding`, GIN on `tsvector`)
-- [ ] Idempotent PDF ingestion (content hash, page numbers, chunking ablation across >= 2 settings)
-- [ ] Hybrid retrieval (cosine + Postgres FTS + RRF) + cross-encoder reranker (`BAAI/bge-reranker-base`)
-- [ ] Hand-written `eval/retrieval_eval.jsonl` (25–40 grounded Q→doc+page pairs)
-- [ ] Eval 4 configs (vector / text / hybrid RRF / hybrid + rerank), log to MLflow, commit `results/sprint4_retrieval.json`
-- [ ] API endpoints: `GET /api/v1/knowledge/search?q=...&k=5`, `GET /api/v1/knowledge/documents`
-- [ ] Tests: ingestion idempotency, retrieval returns k results with required fields, license never null
-- [ ] Minimal Knowledge Search UI panel in dashboard
+- [x] Security audit before push: `.env` gitignored; `0` secret hits and `0` non-placeholder Postgres URIs across full `git log --all -p`; `.env` reverted to local Docker Postgres (`D-023`)
+- [x] Download & license-verify 26 open-access PHM/turbofan PDFs (6 rejected for unverified license); committed `docs/SOURCES.md`
+- [x] `backend/embeddings/base.py` + local `BAAI/bge-small-en-v1.5` (384-dim) implementation
+- [x] Postgres tables `documents` & `chunks` (`idx_chunks_embedding_hnsw` HNSW cosine, `idx_chunks_search_tsv_gin` GIN `tsvector`, `0` null licenses) — verified via `\d` on live Postgres
+- [x] Idempotent PDF ingestion (`content_hash` SHA-256, page numbers preserved) — verified twice on `420/65` (750 chunks) and `600/90` (585 chunks): 2nd run `ingested_docs=0, skipped_docs=26`
+- [x] Chunking ablation on 20-question tuning split (`eval/retrieval_tune.jsonl`): locked `words=600, overlap=90` (`D-024`)
+- [x] Hybrid retrieval (cosine + FTS v2 AND-first + coverage/title/length-norm OR fallback + RRF) + cross-encoder reranker (`BAAI/bge-reranker-base`)
+- [x] Hand-written `eval/retrieval_eval.jsonl` split into `tune` (`n=20`) and untouched `heldout` (`n=10`); logged to MLflow & committed `results/sprint4_retrieval.json` (`D-025`)
+- [x] API endpoints: `GET /api/v1/knowledge/search?q=...&k=5`, `GET /api/v1/knowledge/documents` — verified via live `curl` (`text`, `hybrid_rrf`, `hybrid_rerank`, 26 docs / 585 chunks / 0 null licenses)
+- [x] Tests: `backend/tests/test_rag_api.py` (FTS query builder, chunking/overlap, RRF fusion, required fields & license-never-null) — 30/30 total backend tests passed via `pytest -v`
+- [x] Minimal Knowledge Search UI panel (`KnowledgeSearchPanel.tsx`, tab in `App.tsx`) — verified via `eslint`, `tsc + vite build` (`607.74 kB`), and live headless Edge tab check
 
 ---
 
 ## In progress
-- Sprint 4 Step 1: downloading & license-auditing open-access PHM/turbofan papers.
+- None (Sprint 4 verified, committed in phases, and pushed to `origin/main`).
 
 ## Blocked
 - `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.
@@ -97,10 +98,13 @@
 - LSTM / TCN deep sequence comparison skipped (baseline tree + linear models only).
 - MLflow tracking DB (`mlflow_tracking/mlflow.db`) is local-only and gitignored (Sprint 2 metrics now exported to committed `results/sprint2_metrics.json`).
 - Health Index weights (`0.70` RUL / `0.30` anomaly) are heuristic and unvalidated.
-- Frontend production bundle is `600.58 kB` (Recharts; code-splitting deferred).
+- Frontend production bundle is `607.74 kB` (Recharts; code-splitting deferred).
 - `recharts@2.15.4` and `eslint@9.39.5` emitted npm deprecation notices; `npm` flagged `esbuild@0.25.12` postinstall script under `allowScripts`.
-- Local `.env` currently points `POSTGRES_HOST` at an unreachable Supabase pooler tenant (`ENOTFOUND`); Sprint 4 local verification runs against Docker `pgvector/pgvector:pg16` via env override without overwriting `.env`.
-- LLM provider API keys and Supabase password were pasted in chat earlier — user should rotate all three.
+- `GroqProvider` does not yet implement HTTP 429 retry/backoff or live smoke tests (`D-022`).
+- Held-out RAG eval size is small (`n=10`, so 1 question = `0.1000` R@5); `hybrid_rerank` scored `9/10` R@5 vs `10/10` for `vector`/`hybrid_rrf` while raising MRR `+0.1083` (`D-025`).
+- First `/api/v1/knowledge/search?mode=hybrid_rerank` call loads `BAAI/bge-reranker-base` (~1.1 GB) lazily on CPU (~15s cold start); subsequent calls are cached in memory.
+- Visual interaction testing of clicking the `Knowledge Base` tab and submitting a live search query in-browser was not automated (API endpoints were verified live via `curl`; tab rendering verified via headless Edge DOM dump).
+- Local Postgres 16 + `pgvector` is used after Supabase pooler returned `ENOTFOUND` (`D-023`); cloud DB deferred to Sprint 10.
 
 ## Not started
 - Sprint 3: Streaming (Redpanda producer/consumer/replay)

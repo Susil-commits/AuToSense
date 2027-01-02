@@ -192,3 +192,45 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Marginally higher CV mean than XGBoost (within 0.1σ).
 - Files touched: `backend/ml/sprint2_cleanup.py`, `results/sprint2_metrics.json`, `README.md`, `docs/PROGRESS.md`
 - Status: active
+
+### D-022 | 2027-01-02 | GroqProvider rationale, isolation, and rate-limit handling notes
+- Context: Supplements `D-018` after user rotated keys and asked to document why Groq sits beside Gemini and how rate limits are handled.
+- Options considered: A) Hard-code Groq SDK calls into future agent nodes / B) Keep `GroqProvider` behind `LLMProvider` (`generate()`, `tool_call()`) via `httpx` and `get_llm_provider()`
+- Decision: B — isolated behind `LLMProvider`; model and key read strictly from `.env` (`GROQ_API_KEY`, `GROQ_MODEL`, `LLM_PROVIDER`).
+- Why: Fast inference option (`openai/gpt-oss-120b`) without locking agent logic to one vendor or adding extra SDK dependencies. Current implementation uses a 60s timeout and calls `resp.raise_for_status()`; retry/backoff on HTTP 429 is NOT yet implemented and is tracked as Sprint 5 tech debt before live agent runs.
+- Tradeoffs / what we gave up: No automatic 429 retry/jitter or fallback routing yet; no live LLM call smoke test run yet in this repo.
+- Files touched: `backend/llm/groq.py`, `backend/llm/factory.py`, `backend/tests/test_llm_providers.py`
+- Status: active
+
+### D-023 | 2027-01-02 | Supabase pooler detour and revert to local Docker Postgres 16 + pgvector
+- Context: Attempted to switch `.env` from local Docker Postgres to a Supabase pooler URI (`aws-0-ap-northeast-2.pooler.supabase.com:5432`, originally pasted with `postgresql+asyncpg://`).
+- Options considered: A) Debug/reprovision Supabase cloud DB / B) Revert `.env` to local Docker `pgvector/pgvector:pg16` (`localhost:5432/autosense`)
+- Decision: B — reverted `.env` to local Docker Postgres and verified `pgvector` HNSW/GIN + idempotency locally.
+- Why: Connection failed with `FATAL: (ENOTFOUND) tenant/user postgres.<ref> not found` (wrong pooler region/cluster or paused project), and the backend uses synchronous SQLAlchemy 2 + `psycopg3` rather than `asyncpg`. Local Docker keeps Sprint 4 reproducible with zero cloud dependency.
+- Tradeoffs / what we gave up: No hosted cloud DB yet (deferred to Sprint 10 deployment).
+- Files touched: `.env` (gitignored), `docs/DECISIONS.md`, `docs/PROGRESS.md`
+- Status: active
+
+### D-024 | 2027-01-02 | Sprint 4 chunking (`words=600, overlap=90`) and FTS v2 (`AND`-first + coverage-weighted OR fallback)
+- Context: Initial `websearch_to_tsquery` (strict AND) achieved only `0.0333` R@5 (`1/30`) on conversational queries; unweighted OR `ts_rank_cd` reached `0.5000` (`15/30`) and diluted RRF hybrid (`0.7667` vs vector `0.8667`).
+- Options considered: A) Keep `words=420, overlap=65` (750 chunks) / B) Select `words=600, overlap=90` (585 chunks) on 20-question tuning split; replace unweighted OR FTS with AND-first + distinct-term coverage + title boost + length-normalized `ts_rank(..., 32)`.
+- Decision: B — locked `fts_v2` and `words=600, overlap=90` (`~780` tokens, `~115` overlap) strictly from the **20-question tuning split**:
+  - `600/90`: `vector` `16/20` (MRR `0.6917`), `text` `17/20` (`0.6750`), `hybrid_rrf` `18/20` (`0.7500`), `hybrid_rerank` `19/20` (`0.8583`).
+  - `420/65`: `vector` `16/20` (MRR `0.6850`), `text` `17/20` (`0.7333`), `hybrid_rrf` `19/20` (`0.7725`), `hybrid_rerank` `19/20` (`0.7833`).
+- Why: Both tied at `19/20` R@5 under `hybrid_rerank`; `600/90` gave higher MRR (`0.8583` vs `0.7833`) and 22% fewer chunks (`585` vs `750`). Held-out set (`n=10`) was NOT touched during selection.
+- Tradeoffs / what we gave up: Larger chunks return slightly more text per hit; small tuning set (`n=20`, 1 question = `0.05`).
+- Files touched: `backend/rag/ingestor.py`, `backend/rag/retriever.py`, `backend/rag/eval_retrieval.py`, `eval/retrieval_tune.jsonl`, `eval/retrieval_heldout.jsonl`, `results/sprint4_retrieval.json`
+- Status: active
+
+### D-025 | 2027-01-02 | Honest held-out hybrid-vs-vector verdict (n=10, no re-tuning)
+- Context: Single untouched evaluation on `eval/retrieval_heldout.jsonl` (`n=10`) after locking `words=600, overlap=90` and `fts_v2`:
+  - `vector`: `10/10 (1.0000)` R@5 (doc+page), MRR `0.7167`
+  - `text`: `9/10 (0.9000)` R@5 (doc+page), MRR `0.6450`
+  - `hybrid_rrf`: `10/10 (1.0000)` R@5 (doc+page), MRR `0.7450`
+  - `hybrid_rerank`: `9/10 (0.9000)` R@5 (doc+page), MRR `0.8250`
+- Options considered: A) Re-tune RRF weights or candidate pool after seeing the 1-question dip / B) Lock results honestly without peeking/re-tuning
+- Decision: B — keep `hybrid_rerank` as default API mode for better top-rank precision (MRR `+0.1083` over `vector` on held-out; `+0.1666` on tune), while explicitly documenting that `hybrid_rrf` tied `vector` on held-out R@5 (`10/10`) and `hybrid_rerank` dropped 1 question (`9/10`).
+- Why: Re-tuning on `n=10` held-out destroys generalization honesty. With `n=10`, 1 question equals `0.1000` R@5.
+- Tradeoffs / what we gave up: Cannot claim `hybrid_rerank` dominates `vector` on R@5 at `n=10` — only on MRR and on the `n=20` tuning set.
+- Files touched: `results/sprint4_retrieval.json`, `README.md`, `docs/PROGRESS.md`
+- Status: active

@@ -54,6 +54,8 @@ npm --prefix frontend run dev
 - `GET /api/v1/engines/{engine_id}/prediction` — latest stored RUL (`125+` cap flag), anomaly score, and health index
 - `GET /api/v1/engines/{engine_id}/explanation` — latest stored SHAP top-k feature attributions and caption
 - `GET /api/v1/engines/{engine_id}/telemetry` — ordered sensor readings for an engine
+- `GET /api/v1/knowledge/documents` — list indexed open-access RAG documents with licenses
+- `GET /api/v1/knowledge/search?q=...&k=5&mode=hybrid_rerank` — retrieve chunks (`vector | text | hybrid_rrf | hybrid_rerank`) with scores & license metadata
 
 ## Metrics (exported to committed JSON — zero fabricated numbers)
 
@@ -99,9 +101,36 @@ Model: `lightgbm__keep_s6` (refit on all 100 train engines after val selection; 
 
 | Metric | Value | Notes |
 |---|---|---|
-| RAG Recall@5 / MRR | `TBD` | Sprint 4 (in progress) |
 | Agent Tool Success Rate | `TBD` | Sprint 5-6 (not implemented) |
 | API p95 Latency | `TBD` | Sprint 8 (not benchmarked yet) |
+
+## Sprint 4 — RAG Retrieval Metrics (`results/sprint4_retrieval.json`)
+
+Corpus: **26 license-verified open-access PDFs** ([`docs/SOURCES.md`](docs/SOURCES.md)), `585` chunks (`words=600, overlap=90`, selected strictly on tuning split), embeddings `BAAI/bge-small-en-v1.5` (384-dim, local), reranker `BAAI/bge-reranker-base` (CPU), FTS v2 (`AND`-first `websearch_to_tsquery` + coverage/title/length-norm OR fallback).
+
+**Tuning Split (`eval/retrieval_tune.jsonl`, `n=20`) — Chunk Ablation**
+
+| Chunk Config | Mode | R@5 (doc+page) | MRR@5 (doc+page) | R@5 (doc) | MRR@5 (doc) |
+|---|---|---|---|---|---|
+| `420/65` (750 chunks) | `vector` | 16/20 (0.8000) | 0.6850 | 20/20 (1.0000) | 0.9167 |
+| `420/65` (750 chunks) | `text` (FTS v2) | 17/20 (0.8500) | 0.7333 | 20/20 (1.0000) | 0.9250 |
+| `420/65` (750 chunks) | `hybrid_rrf` | 19/20 (0.9500) | 0.7725 | 20/20 (1.0000) | 0.9500 |
+| `420/65` (750 chunks) | `hybrid_rerank` | 19/20 (0.9500) | 0.7833 | 20/20 (1.0000) | 0.9417 |
+| `600/90` (585 chunks) | `vector` | 16/20 (0.8000) | 0.6917 | 20/20 (1.0000) | 0.9667 |
+| `600/90` (585 chunks) | `text` (FTS v2) | 17/20 (0.8500) | 0.6750 | 20/20 (1.0000) | 0.9000 |
+| `600/90` (585 chunks) | `hybrid_rrf` | 18/20 (0.9000) | 0.7500 | 20/20 (1.0000) | 1.0000 |
+| **`600/90` (selected)** | **`hybrid_rerank`** | **19/20 (0.9500)** | **0.8583** | **20/20 (1.0000)** | **0.9667** |
+
+**Untouched Held-Out Split (`eval/retrieval_heldout.jsonl`, `n=10`, `600/90`, no re-tuning)**
+
+| Mode | R@5 (doc+page) | MRR@5 (doc+page) | R@5 (doc) | MRR@5 (doc) |
+|---|---|---|---|---|
+| `vector` | **10/10 (1.0000)** | 0.7167 | 10/10 (1.0000) | 1.0000 |
+| `text` (FTS v2) | 9/10 (0.9000) | 0.6450 | 10/10 (1.0000) | 1.0000 |
+| `hybrid_rrf` | **10/10 (1.0000)** | 0.7450 | 10/10 (1.0000) | 1.0000 |
+| `hybrid_rerank` | 9/10 (0.9000) | **0.8250** | 10/10 (1.0000) | 1.0000 |
+
+*Honest verdict (`D-025`):* On tuning (`n=20`), `hybrid_rrf` clearly beat `vector` (`18/20` vs `16/20`, MRR `0.7500` vs `0.6917`). On untouched held-out (`n=10`), `hybrid_rrf` tied `vector` on R@5 (`10/10`) with `+0.0283` MRR (`0.7450` vs `0.7167`), and `hybrid_rerank` boosted MRR by `+0.1083` (`0.8250` vs `0.7167`) while missing 1 question in R@5 (`9/10`). With `n=10`, 1 question = `0.1000` R@5. No re-tuning was performed on held-out.
 
 ## Repository Layout
 
