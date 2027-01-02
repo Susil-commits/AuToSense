@@ -1,0 +1,10 @@
+{"id": "q03", "question": "What epochs and learning rate were used to train the MLP and LSTM models in PyTorch for aircraft engine RUL?", "doc_key": "arxiv_2401.07590", "page": 3}
+{"id": "q06", "question": "What isolated local client RMSE did LSTM and AttBiGRU achieve across Tasks A through E in FedCMAPSS?", "doc_key": "arxiv_2608.26433", "page": 4}
+{"id": "q09", "question": "In functional data analysis for RUL estimation, how is the fraction of variance explained cutoff used to pick the number of eigenfunctions?", "doc_key": "arxiv_1904.06442", "page": 4}
+{"id": "q12", "question": "At what epoch did early stopping halt LSTM training and restore optimal validation loss weights in the combat aircraft RUL study?", "doc_key": "arxiv_2608.01819", "page": 14}
+{"id": "q15", "question": "How do TD(n, lambda) RUL and failure-risk trajectories compare to Monte Carlo estimates in terms of smoothness?", "doc_key": "arxiv_2607.22268", "page": 23}
+{"id": "q18", "question": "Why is the MLP trained for only 20 epochs with population size 12 during evolutionary optimization in RUL estimation?", "doc_key": "arxiv_1905.05918", "page": 13}
+{"id": "q21", "question": "What layer sizes, activation, L2 regularization, and dropout are used in the dense regression head after Bahdanau attention?", "doc_key": "arxiv_2604.13459", "page": 7}
+{"id": "q24", "question": "What is the relationship between Bernstein exponent kappa and degradation physics for exponential degradation in RUL sample complexity bounds?", "doc_key": "arxiv_2607.23454", "page": 11}
+{"id": "q27", "question": "Which performance metrics are used to evaluate hyperparameter tunability of Random Survival Forests for predictive maintenance?", "doc_key": "arxiv_2504.14744", "page": 2}
+{"id": "q30", "question": "How does the birth move in Algorithm 1 of DPMM-RUL handle unknown and unlabeled failure modes across multisensor systems?", "doc_key": "arxiv_2602.19263", "page": 18}

@@ -1,0 +1,30 @@
+{"id":"q01","question":"Why are the first 10 smoothed sensor samples removed in the PyTorch LSTM aircraft engine RUL study?","doc_key":"arxiv_2401.07590","page":3}
+{"id":"q02","question":"What limitation do particle filters have when estimating machinery degradation and RUL?","doc_key":"arxiv_2401.07590","page":2}
+{"id":"q03","question":"What epochs and learning rate were used to train the MLP and LSTM models in PyTorch for aircraft engine RUL?","doc_key":"arxiv_2401.07590","page":3}
+{"id":"q04","question":"In late-life turbofan RUL prediction, how much did raw T24 fall across the load change compared with the load baseline?","doc_key":"arxiv_2612.45985","page":2}
+{"id":"q05","question":"How does the TAPER pipeline compare in mean overprediction percentage during the last 10% of engine life against Bajarunas and CHARM-24?","doc_key":"arxiv_2612.45985","page":2}
+{"id":"q06","question":"What isolated local client RMSE did LSTM and AttBiGRU achieve across Tasks A through E in FedCMAPSS?","doc_key":"arxiv_2608.26433","page":4}
+{"id":"q07","question":"How does end-to-end deep learning for prognostics differ from classical machine learning regarding feature selection?","doc_key":"arxiv_2104.05049","page":2}
+{"id":"q08","question":"Why is normalizing sensor data before feeding it directly into a turbofan prognostic neural network beneficial?","doc_key":"arxiv_2104.05049","page":5}
+{"id":"q09","question":"In functional data analysis for RUL estimation, how is the fraction of variance explained cutoff used to pick the number of eigenfunctions?","doc_key":"arxiv_1904.06442","page":4}
+{"id":"q10","question":"What flaw do MLP and CNN models have regarding correlations within sensor time series segments in RUL estimation?","doc_key":"arxiv_1904.06442","page":2}
+{"id":"q11","question":"How do airlines and MRO organizations currently schedule maintenance on costly turbofan engines despite low fault tolerance?","doc_key":"arxiv_2608.01819","page":2}
+{"id":"q12","question":"At what epoch did early stopping halt LSTM training and restore optimal validation loss weights in the combat aircraft RUL study?","doc_key":"arxiv_2608.01819","page":14}
+{"id":"q13","question":"Why does STAGNN apply operating condition clustering before constructing sensor graphs for RUL prediction?","doc_key":"arxiv_2401.15964","page":3}
+{"id":"q14","question":"How are pseudo-labels for failure modes derived on C-MAPSS without RUL or endpoint information in the General Value Functions paper?","doc_key":"arxiv_2607.22268","page":23}
+{"id":"q15","question":"How do TD(n, lambda) RUL and failure-risk trajectories compare to Monte Carlo estimates in terms of smoothness?","doc_key":"arxiv_2607.22268","page":23}
+{"id":"q16","question":"At what sampling frequency and duration are vibration signals captured for hourly averaging in the meta-learning PINN study?","doc_key":"arxiv_2504.13797","page":17}
+{"id":"q17","question":"What are the three broad categories of existing PHM methods described in the neural network-evolutionary computation RUL framework?","doc_key":"arxiv_1905.05918","page":2}
+{"id":"q18","question":"Why is the MLP trained for only 20 epochs with population size 12 during evolutionary optimization in RUL estimation?","doc_key":"arxiv_1905.05918","page":13}
+{"id":"q19","question":"What scaling and transformation steps are applied to the validation dataset in the Bi-Directional LSTM turbofan RUL pipeline?","doc_key":"arxiv_2411.16422","page":4}
+{"id":"q20","question":"How many non-informative constant sensors are eliminated and what plateau RUL cap is used in the hybrid CNN-BiLSTM-Attention study?","doc_key":"arxiv_2604.13459","page":2}
+{"id":"q21","question":"What layer sizes, activation, L2 regularization, and dropout are used in the dense regression head after Bahdanau attention?","doc_key":"arxiv_2604.13459","page":7}
+{"id":"q22","question":"What is the practical difference between aleatoric uncertainty and epistemic uncertainty for maintenance planning in ensemble RUL neural networks?","doc_key":"arxiv_2309.12445","page":2}
+{"id":"q23","question":"What padding strategy does the Temporal Deep Degradation Network use for engines with fewer cycles than the window length?","doc_key":"arxiv_2202.10916","page":15}
+{"id":"q24","question":"What is the relationship between Bernstein exponent kappa and degradation physics for exponential degradation in RUL sample complexity bounds?","doc_key":"arxiv_2607.23454","page":11}
+{"id":"q25","question":"How does RMSE prediction accuracy change as actual remaining useful life decreases toward machine failure in uncertainty-quantified deep learning?","doc_key":"arxiv_2109.12111","page":20}
+{"id":"q26","question":"What three datasets are used to evaluate the unsupervised LSTM Encoder-Decoder health index for multi-sensor prognostics?","doc_key":"arxiv_1608.06154","page":5}
+{"id":"q27","question":"Which performance metrics are used to evaluate hyperparameter tunability of Random Survival Forests for predictive maintenance?","doc_key":"arxiv_2504.14744","page":2}
+{"id":"q28","question":"What is the maximum operational cycle length across FD001, FD002, FD003, and FD004 in the CMAPSS dataset summary table?","doc_key":"arxiv_2502.15772","page":3}
+{"id":"q29","question":"How does the safety-aware aircraft engine maintenance framework use survival analysis to quantify safety levels over time?","doc_key":"arxiv_2209.02678","page":2}
+{"id":"q30","question":"How does the birth move in Algorithm 1 of DPMM-RUL handle unknown and unlabeled failure modes across multisensor systems?","doc_key":"arxiv_2602.19263","page":18}

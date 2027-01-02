@@ -1,0 +1,241 @@
+{
+  "generated_at_utc": "2027-01-02T14:27:19.523489+00:00",
+  "selected_chunk_config": "words=600,overlap=90",
+  "selection_basis": "Chosen strictly on tuning split (n=20): tied 19/20 R@5 (doc+page) with 420/65 under hybrid_rerank, higher MRR (0.8583 vs 0.7833), and 22% fewer chunks (585 vs 750).",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "embedding_dim": 384,
+  "reranker_model": "BAAI/bge-reranker-base",
+  "fts_strategy": "AND-first websearch_to_tsquery + distinct-term-coverage/title/length-norm OR fallback",
+  "doc_count": 26,
+  "chunk_count": 585,
+  "k": 5,
+  "eval_splits": {
+    "tune": {
+      "path": "eval/retrieval_tune.jsonl",
+      "size": 20
+    },
+    "heldout": {
+      "path": "eval/retrieval_heldout.jsonl",
+      "size": 10
+    },
+    "full_archive": {
+      "path": "eval/retrieval_eval.jsonl",
+      "size": 30
+    }
+  },
+  "tuning_ablation_n20": {
+    "words_420_overlap_65": {
+      "generated_at_utc": "2027-01-02T14:21:43.263466+00:00",
+      "label": "chunk420_ov65_fts_v2",
+      "split": "tune",
+      "eval_set_path": "eval/retrieval_tune.jsonl",
+      "eval_set_size": 20,
+      "chunk_config": "words=420,overlap=65",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "reranker_model": "BAAI/bge-reranker-base",
+      "doc_count": 26,
+      "chunk_count": 750,
+      "k": 5,
+      "git_commit": "d298f8d",
+      "mlflow_experiment": "autosense-sprint4-rag",
+      "configs": {
+        "vector": {
+          "hits_doc_page": 16,
+          "total": 20,
+          "recall_at_5_doc_page": 0.8,
+          "mrr_at_5_doc_page": 0.685,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.9167,
+          "mlflow_run_id": "3dca8cf8f8c44c44a92e1317df826bab"
+        },
+        "text": {
+          "hits_doc_page": 17,
+          "total": 20,
+          "recall_at_5_doc_page": 0.85,
+          "mrr_at_5_doc_page": 0.7333,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.925,
+          "mlflow_run_id": "182b3d0f83e24fa8a3f30dcd1e6b98fb"
+        },
+        "hybrid_rrf": {
+          "hits_doc_page": 19,
+          "total": 20,
+          "recall_at_5_doc_page": 0.95,
+          "mrr_at_5_doc_page": 0.7725,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.95,
+          "mlflow_run_id": "943fff46a6ae492cb1f0c2bfed6818d7"
+        },
+        "hybrid_rerank": {
+          "hits_doc_page": 19,
+          "total": 20,
+          "recall_at_5_doc_page": 0.95,
+          "mrr_at_5_doc_page": 0.7833,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.9417,
+          "mlflow_run_id": "77d1351fa1a84b058fd543f3ad93e433"
+        }
+      }
+    },
+    "words_600_overlap_90": {
+      "generated_at_utc": "2027-01-02T14:14:59.953378+00:00",
+      "label": "chunk600_ov90_fts_v2",
+      "split": "tune",
+      "eval_set_path": "eval/retrieval_tune.jsonl",
+      "eval_set_size": 20,
+      "chunk_config": "words=600,overlap=90",
+      "embedding_model": "BAAI/bge-small-en-v1.5",
+      "embedding_dim": 384,
+      "reranker_model": "BAAI/bge-reranker-base",
+      "doc_count": 26,
+      "chunk_count": 585,
+      "k": 5,
+      "git_commit": "d298f8d",
+      "mlflow_experiment": "autosense-sprint4-rag",
+      "configs": {
+        "vector": {
+          "hits_doc_page": 16,
+          "total": 20,
+          "recall_at_5_doc_page": 0.8,
+          "mrr_at_5_doc_page": 0.6917,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.9667,
+          "mlflow_run_id": "46ca093e58654af2b57861111d961032"
+        },
+        "text": {
+          "hits_doc_page": 17,
+          "total": 20,
+          "recall_at_5_doc_page": 0.85,
+          "mrr_at_5_doc_page": 0.675,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.9,
+          "mlflow_run_id": "3b289c17812745ceb60acb90f17a055e"
+        },
+        "hybrid_rrf": {
+          "hits_doc_page": 18,
+          "total": 20,
+          "recall_at_5_doc_page": 0.9,
+          "mrr_at_5_doc_page": 0.75,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 1.0,
+          "mlflow_run_id": "76a64f801c81462fb3156a23cd399c22"
+        },
+        "hybrid_rerank": {
+          "hits_doc_page": 19,
+          "total": 20,
+          "recall_at_5_doc_page": 0.95,
+          "mrr_at_5_doc_page": 0.8583,
+          "hits_doc": 20,
+          "recall_at_5_doc": 1.0,
+          "mrr_at_5_doc": 0.9667,
+          "mlflow_run_id": "8ca5b5924ef444e5966efe7bc201232a"
+        }
+      }
+    }
+  },
+  "heldout_evaluation_n10": {
+    "generated_at_utc": "2027-01-02T14:27:05.117052+00:00",
+    "label": "chunk600_ov90_fts_v2",
+    "split": "heldout",
+    "eval_set_path": "eval/retrieval_heldout.jsonl",
+    "eval_set_size": 10,
+    "chunk_config": "words=600,overlap=90",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_dim": 384,
+    "reranker_model": "BAAI/bge-reranker-base",
+    "doc_count": 26,
+    "chunk_count": 585,
+    "k": 5,
+    "git_commit": "d298f8d",
+    "mlflow_experiment": "autosense-sprint4-rag",
+    "configs": {
+      "vector": {
+        "hits_doc_page": 10,
+        "total": 10,
+        "recall_at_5_doc_page": 1.0,
+        "mrr_at_5_doc_page": 0.7167,
+        "hits_doc": 10,
+        "recall_at_5_doc": 1.0,
+        "mrr_at_5_doc": 1.0,
+        "mlflow_run_id": "18cd611dee5f45f1a9cb83acf3be8c75"
+      },
+      "text": {
+        "hits_doc_page": 9,
+        "total": 10,
+        "recall_at_5_doc_page": 0.9,
+        "mrr_at_5_doc_page": 0.645,
+        "hits_doc": 10,
+        "recall_at_5_doc": 1.0,
+        "mrr_at_5_doc": 1.0,
+        "mlflow_run_id": "ed40d2c35a344bbe94d632ed801c947b"
+      },
+      "hybrid_rrf": {
+        "hits_doc_page": 10,
+        "total": 10,
+        "recall_at_5_doc_page": 1.0,
+        "mrr_at_5_doc_page": 0.745,
+        "hits_doc": 10,
+        "recall_at_5_doc": 1.0,
+        "mrr_at_5_doc": 1.0,
+        "mlflow_run_id": "743010c8efcc454188523c4b5112ca2c"
+      },
+      "hybrid_rerank": {
+        "hits_doc_page": 9,
+        "total": 10,
+        "recall_at_5_doc_page": 0.9,
+        "mrr_at_5_doc_page": 0.825,
+        "hits_doc": 10,
+        "recall_at_5_doc": 1.0,
+        "mrr_at_5_doc": 1.0,
+        "mlflow_run_id": "9ed83db7ff0d45f984f761e519d6b4ce"
+      }
+    }
+  },
+  "previous_fts_baselines_full_n30_reference": {
+    "websearch_and_only_chunk420": {
+      "vector": {
+        "recall_at_5_doc_page": 0.8667,
+        "mrr_at_5_doc_page": 0.6956
+      },
+      "text": {
+        "recall_at_5_doc_page": 0.0333,
+        "mrr_at_5_doc_page": 0.0333
+      },
+      "hybrid_rrf": {
+        "recall_at_5_doc_page": 0.8667,
+        "mrr_at_5_doc_page": 0.6956
+      },
+      "hybrid_rerank": {
+        "recall_at_5_doc_page": 0.9333,
+        "mrr_at_5_doc_page": 0.7928
+      }
+    },
+    "unweighted_or_ts_rank_cd_chunk420": {
+      "vector": {
+        "recall_at_5_doc_page": 0.8667,
+        "mrr_at_5_doc_page": 0.6956
+      },
+      "text": {
+        "recall_at_5_doc_page": 0.5,
+        "mrr_at_5_doc_page": 0.3344
+      },
+      "hybrid_rrf": {
+        "recall_at_5_doc_page": 0.7667,
+        "mrr_at_5_doc_page": 0.5456
+      },
+      "hybrid_rerank": {
+        "recall_at_5_doc_page": 0.9667,
+        "mrr_at_5_doc_page": 0.8261
+      }
+    }
+  },
+  "hybrid_vs_vector_verdict": "On tuning (n=20), improved FTS v2 made hybrid_rrf beat vector on both R@5 (18/20 vs 16/20 on 600/90; 19/20 vs 16/20 on 420/65) and MRR (0.7500 vs 0.6917). On untouched held-out (n=10), hybrid_rrf tied vector on R@5 (10/10 vs 10/10) with slightly higher MRR (0.7450 vs 0.7167). hybrid_rerank improved held-out MRR sharply (0.8250 vs 0.7167, +0.1083) but dropped 1 question in R@5 (9/10 vs 10/10). Sample size n=10 means 1 question = 0.1000 R@5; no re-tuning performed on held-out."
+}
