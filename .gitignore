@@ -31,6 +31,8 @@ data/silver/*
 !data/silver/.gitkeep
 data/gold/*
 !data/gold/.gitkeep
+data/knowledge/raw/*
+!data/knowledge/raw/.gitkeep
 
 # MLflow local tracking store & trained model binaries
 mlflow_tracking/

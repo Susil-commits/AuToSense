@@ -1,4 +1,4 @@
--- AutoSense AI — PostgreSQL 16 + pgvector schema (Slice 1 + Sprint 2)
+-- AutoSense AI — PostgreSQL 16 + pgvector schema (Slice 1 + Sprint 2 + Sprint 4 RAG)
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS engines (
@@ -77,3 +77,37 @@ CREATE TABLE IF NOT EXISTS engine_explanations (
 
 CREATE INDEX IF NOT EXISTS idx_engine_explanations_engine_cycle_desc
     ON engine_explanations (engine_id, cycle DESC);
+
+-- Sprint 4: RAG Knowledge Base tables (documents + chunks with HNSW & GIN indexes)
+CREATE TABLE IF NOT EXISTS documents (
+    id             BIGSERIAL PRIMARY KEY,
+    doc_key        VARCHAR(64) NOT NULL UNIQUE,
+    title          TEXT NOT NULL,
+    source_url     TEXT NOT NULL,
+    license        VARCHAR(120) NOT NULL,
+    content_hash   VARCHAR(64) NOT NULL,
+    page_count     INT NOT NULL CHECK (page_count >= 1),
+    date_retrieved VARCHAR(20) NOT NULL,
+    chunk_config   VARCHAR(64) NOT NULL,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS chunks (
+    id              BIGSERIAL PRIMARY KEY,
+    document_id     BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    page            INT NOT NULL CHECK (page >= 1),
+    chunk_index     INT NOT NULL CHECK (chunk_index >= 0),
+    text            TEXT NOT NULL,
+    embedding_model VARCHAR(120) NOT NULL,
+    embedding_dim   INT NOT NULL CHECK (embedding_dim > 0),
+    embedding       vector(384) NOT NULL,
+    search_tsv      tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_chunks_doc_page_idx UNIQUE (document_id, page, chunk_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
+    ON chunks USING hnsw (embedding vector_cosine_ops);
+
+CREATE INDEX IF NOT EXISTS idx_chunks_search_tsv_gin
+    ON chunks USING gin (search_tsv);
