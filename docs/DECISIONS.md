@@ -251,3 +251,12 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: `lightgbm` CVE remains open upstream until a patched wheel ships; Recharts stays in the initial Fleet Ops bundle.
 - Files touched: `backend/llm/retry.py`, `backend/llm/groq.py`, `backend/llm/gemini.py`, `backend/tests/test_llm_providers.py`, `backend/pyproject.toml`, `backend/uv.lock`, `.env.example`, `.github/workflows/ci.yml`, `frontend/src/App.tsx`, `docs/PROGRESS.md`
 - Status: active
+
+### D-027 | 2027-01-02 | Deterministic internal triage tiers & strict validator rules
+- Context: Sprint 5-6 requires deterministic rule-based triage (`MONITOR`, `INCREASED_MONITORING`, `SCHEDULE_INSPECTION`, `URGENT_REVIEW`) decoupled from the LLM, plus strict validation of all numbers, citations, tier consistency, capped RUL display, and forbidden claims.
+- Options considered: A) Let LLM propose tier from context / B) Pure deterministic `evaluate_decision(facts)` mapped from existing thresholds (`RUL < 30` or `health < 40` → `URGENT_REVIEW`; `RUL < 75` or `health < 70` or `anomaly >= 0.70` → `SCHEDULE_INSPECTION`; `anomaly >= 0.40` → `INCREASED_MONITORING`; otherwise `MONITOR`)
+- Decision: B — LLM can NEVER modify the tier. Human approval is required for `tier >= SCHEDULE_INSPECTION`. Capped `125+` RUL predictions are explicitly branched (`R-MONITOR-CAPPED` when anomaly < 0.40) and never treated as an exact 125-cycle estimate.
+- Why: Keeps safety-critical triage reproducible, auditable, and immune to prompt injection inside retrieved literature. These rules are **heuristic internal triage labels**, NOT validated maintenance policies, intervals, or regulatory guidance.
+- Tradeoffs / what we gave up: Heuristic thresholds are not cost-optimized against maintenance economics; validator numeric check allows `±0.15` / `±1.5%` rounding tolerance to avoid rejecting valid formatted figures.
+- Files touched: `backend/agent/schemas.py`, `backend/agent/tools.py`, `backend/agent/decision_rules.py`, `backend/agent/validator.py`, `backend/tests/test_agent_tools_and_rules.py`
+- Status: active
