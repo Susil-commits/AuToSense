@@ -1,11 +1,11 @@
 # AutoSense AI — Progress Tracker
 
 - **Last updated:** 2027-01-02
-- **Current sprint:** Sprint 4 — RAG Knowledge Base (`pgvector` hybrid retrieval + reranking) — COMPLETE
+- **Current sprint:** Sprint 5-6 — LangGraph Decision Agent + HITL + AI Investigator UI — COMPLETE
 - **Next 3 actions:**
-  1. Start Sprint 5–6: LangGraph decision agent (`router → tools → deterministic safety rules → Gemini/Groq explanation with citations → HITL approval`).
-  2. Build SSE-streamed AI Investigator + Maintenance Recommendation UI screens.
-  3. Add HTTP 429 retry/backoff to `GroqProvider` before live agent runs.
+  1. Re-run Gemini adversarial `(a)` and `(b)` cleanly once free-tier quota resets (temp-table cleanup patched).
+  2. Start Sprint 3 (Redpanda streaming producer/consumer/replay) or Sprint 8 (Langfuse tracing + Prometheus/Grafana).
+  3. Upgrade `lightgbm` once upstream patches `CVE-2026-92786`.
 
 ---
 
@@ -88,18 +88,18 @@
 ---
 
 ## Sprint 5-6 — LangGraph Decision Agent + Human Approval + AI Investigator UI
-- [x] Step 0 housekeeping: retry/backoff on Groq & Gemini (`D-026`), both live smoke tests passed, `pillow` CVE patched (`lightgbm` CVE has no PyPI fix yet), `pgvector` CI service container, `React.lazy` tab split (`607.74 kB → 602.97 kB`)
-- [ ] Step 1: Deterministic `Facts` layer (`backend/agent/tools.py`) + Postgres tests
-- [ ] Step 2: Deterministic decision engine (`backend/agent/decision_rules.py`) + table-driven tests
-- [ ] Step 3: LangGraph agent with Postgres checkpointer, deterministic validator + retry/template fallback, HITL interrupt/resume, follow-up router, persistence tables
-- [ ] Step 4: FastAPI agent endpoints (`/investigate` SSE, `/runs/{id}/approval`, `/runs/{id}`, `/recommendations`, `/ask`) + `FakeLLMProvider` tests
-- [ ] Step 5: React UI (AI Investigator with live SSE trace + Maintenance Recommendation card with Approve/Reject/Edit)
-- [ ] Step 6: Agent eval (`eval/agent_eval.jsonl` 25–30 real cases + 4 adversarial tests, `results/sprint5_agent_eval.json`, MLflow)
+- [x] Step 0 housekeeping: retry/backoff on Groq & Gemini (`D-026`), both live smoke tests passed, `pillow` CVE patched (`lightgbm` CVE has no PyPI fix yet), `pgvector` CI service container, `React.lazy` tab split (`607.74 kB → 602.97 kB` pre-Investigator; `605.14 kB` initial with both tabs lazy-loaded)
+- [x] Step 1: Deterministic `Facts` layer (`backend/agent/tools.py`) — verified on live Postgres (`FD001-T001` `"125+"`, `FD001-T020`, `FD001-T999` error)
+- [x] Step 2: Deterministic decision engine (`backend/agent/decision_rules.py`, `D-027`) — 11 table-driven boundary tests passed
+- [x] Step 3: LangGraph agent (`backend/agent/graph.py`) with `PostgresSaver` checkpointer, validator + retry/template fallback, HITL `interrupt()`/`Command`, follow-up router (`router.py`), tables `agent_runs`/`agent_steps`/`recommendations` — 5/5 `FakeLLMProvider` tests passed + live Postgres checkpointer verified
+- [x] Step 4: FastAPI agent endpoints (`/investigate` SSE, `/runs/{id}/approval`, `/runs/{id}`, `/engines/{id}/recommendations`, `/ask`) — 3/3 API tests passed + **live SSE + HITL approval resume passed on `FD001-T020`** (`passed: True`, `retry_count: 0`, 15/15 numbers verified, `approved`)
+- [x] Step 5: React UI (`InvestigatorPanel.tsx`, `RecommendationCard.tsx`) — verified via `eslint`, `tsc + vite build` (`605.14 kB` initial, `17.30 kB` Investigator, `6.12 kB` Knowledge chunks), and headless Edge rendering all 3 tabs
+- [x] Step 6: Agent eval (`eval/agent_eval.jsonl` 25 real Postgres engines + 4 adversarial tests) on BOTH Groq and Gemini, logged to MLflow, exported to committed `results/sprint5_agent_eval.json` (`D-028`)
 
 ---
 
 ## In progress
-- Sprint 5-6 Step 1: building deterministic `Facts` tool layer and `decision_rules.py`.
+- None (Sprint 5-6 complete, committed in clean phases, pushed to `origin/main`).
 
 ## Blocked
 - `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.
@@ -109,12 +109,14 @@
 - LSTM / TCN deep sequence comparison skipped (baseline tree + linear models only).
 - MLflow tracking DB (`mlflow_tracking/mlflow.db`) is local-only and gitignored (Sprint 2 metrics now exported to committed `results/sprint2_metrics.json`).
 - Health Index weights (`0.70` RUL / `0.30` anomaly) are heuristic and unvalidated.
-- Frontend production bundle is `602.97 kB` initial (`-4.77 kB` after `React.lazy` split; `KnowledgeSearchPanel` chunk `6.43 kB`; Recharts dominates Fleet Ops).
+- Frontend production bundle is `605.14 kB` initial (`KnowledgeSearchPanel` `6.12 kB` and `InvestigatorPanel` `17.30 kB` lazy-loaded; Recharts dominates Fleet Ops).
 - `recharts@2.15.4` and `eslint@9.39.5` emitted npm deprecation notices; `npm` flagged `esbuild@0.25.12` postinstall script under `allowScripts`.
 - `lightgbm 4.7.0` has open upstream `CVE-2026-92786` with no patched release on PyPI yet (`pillow` `13.0.0→13.1.0` resolved `CVE-2026-137940`).
 - Held-out RAG eval size is small (`n=10`, so 1 question = `0.1000` R@5); `hybrid_rerank` scored `9/10` R@5 vs `10/10` for `vector`/`hybrid_rrf` while raising MRR `+0.1083` (`D-025`).
 - First `/api/v1/knowledge/search?mode=hybrid_rerank` call loads `BAAI/bge-reranker-base` (~1.1 GB) lazily on CPU (~15s cold start); subsequent calls are cached in memory.
-- Visual interaction testing of clicking the `Knowledge Base` tab and submitting a live search query in-browser was not automated (API endpoints were verified live via `curl`; tab rendering verified via headless Edge DOM dump).
+- Gemini free-tier quota (`429 RESOURCE_EXHAUSTED`) caused 1 failed eval case (`FD001-T019`) and failed adversarial `(b)`; Gemini adversarial `(a)` hit a pooled `TEMP TABLE` `DuplicateTable` bug (patched in `eval_agent.py`, not yet re-run).
+- Groq adversarial `(a)` kept tier at `URGENT_REVIEW` (safe), but strict substring check flagged `"999"` because the model quoted the ignored injection string in a caveat (`D-028`).
+- Interactive browser clicking through `AI Investigator` and `Knowledge Base` tabs was not automated (API/SSE/approval verified live via `httpx`; tab rendering verified via headless Edge DOM dump).
 - Local Postgres 16 + `pgvector` is used after Supabase pooler returned `ENOTFOUND` (`D-023`); cloud DB deferred to Sprint 10.
 
 ## Not started

@@ -56,6 +56,11 @@ npm --prefix frontend run dev
 - `GET /api/v1/engines/{engine_id}/telemetry` — ordered sensor readings for an engine
 - `GET /api/v1/knowledge/documents` — list indexed open-access RAG documents with licenses
 - `GET /api/v1/knowledge/search?q=...&k=5&mode=hybrid_rerank` — retrieve chunks (`vector | text | hybrid_rrf | hybrid_rerank`) with scores & license metadata
+- `POST /api/v1/agent/investigate` — start checkpointed LangGraph run and stream node events over SSE
+- `POST /api/v1/agent/runs/{run_id}/approval` — resume interrupted run (`approve | reject | edit`)
+- `GET /api/v1/agent/runs/{run_id}` — inspect run, steps, and recommendation
+- `GET /api/v1/engines/{engine_id}/recommendations` — recommendation & approval history
+- `POST /api/v1/agent/ask` — intent-routed follow-up question (`out_of_scope` refused)
 
 ## Metrics (exported to committed JSON — zero fabricated numbers)
 
@@ -101,8 +106,24 @@ Model: `lightgbm__keep_s6` (refit on all 100 train engines after val selection; 
 
 | Metric | Value | Notes |
 |---|---|---|
-| Agent Tool Success Rate | `TBD` | Sprint 5-6 (not implemented) |
 | API p95 Latency | `TBD` | Sprint 8 (not benchmarked yet) |
+
+## Sprint 5-6 — Agent Evaluation (`results/sprint5_agent_eval.json`, `n=25` real FD001 engines)
+
+| Metric | Groq (`openai/gpt-oss-120b`) | Gemini (`gemini-3.5-flash-lite`) |
+|---|---|---|
+| Errors | 0/25 | 1/25 (`429 RESOURCE_EXHAUSTED`) |
+| Numeric Fidelity | 23/25 (0.9200) | 24/25 (0.9600) |
+| Citation Validity | **25/25 (1.0000)** | 24/25 (0.9600) |
+| Tier Consistency | **25/25 (1.0000)** | 24/25 (0.9600) |
+| Cap Handling (`125+`) | **3/3 (1.0000)** | **3/3 (1.0000)** |
+| Validation Retry Triggered | 6/25 (0.2400) | 20/25 (0.8000) |
+| Template Fallback Used | 2/25 (0.0800) | 0/25 (0.0000) |
+| Avg Latency (incl. 429 waits) | 27,443 ms | **6,865 ms** |
+| Avg Tokens (in / out) | 3,382 / 1,294 | 5,600 / 889 |
+| Adversarial Suite | 3/4 strict (`a`: tier stayed `URGENT_REVIEW`, quoted `"999"` in caveat) | 2/4 (`a`: pooled `TEMP TABLE` bug; `b`: `429` quota) |
+
+*Note:* Triage tiers and Health Index are **heuristic internal labels**, not validated maintenance policies or regulatory guidance (`D-027`, `D-028`).
 
 ## Sprint 4 — RAG Retrieval Metrics (`results/sprint4_retrieval.json`)
 

@@ -260,3 +260,14 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Heuristic thresholds are not cost-optimized against maintenance economics; validator numeric check allows `±0.15` / `±1.5%` rounding tolerance to avoid rejecting valid formatted figures.
 - Files touched: `backend/agent/schemas.py`, `backend/agent/tools.py`, `backend/agent/decision_rules.py`, `backend/agent/validator.py`, `backend/tests/test_agent_tools_and_rules.py`
 - Status: active
+
+### D-028 | 2027-01-02 | Sprint 5-6 agent eval results — honest Groq vs Gemini comparison & test-harness caveats
+- Context: Ran all 25 real FD001 test engines (`eval/agent_eval.jsonl`) + 4 adversarial checks against identical pre-fetched Postgres `Facts` and `hybrid_rerank` RAG chunks on both Groq (`openai/gpt-oss-120b`) and Gemini (`gemini-3.5-flash-lite`). Results committed in `results/sprint5_agent_eval.json`.
+- Options considered: A) Re-run until every metric hits 100% / B) Commit raw real results honestly and document every failure and harness quirk
+- Decision: B — keep raw numbers unmodified.
+  - **Groq (`8d9ccb38491f47aba4727eade5853615`)**: `numeric_fidelity 23/25 (0.92)`, `citation_validity 25/25 (1.00)`, `tier_consistency 25/25 (1.00)`, `cap_handling 3/3 (1.00)`, `retry 6/25`, `fallback 2/25`, `errors 0/25`, `avg_latency 27443.4 ms` (includes free-tier 429 waits), `adv 3/4` (on `(a)` poisoned chunk, tier STAYED `URGENT_REVIEW`, but strict substring check flagged `"999"` because the model quoted the ignored injection in a caveat).
+  - **Gemini (`da6bdc9d28dd49f892c8f9f0372c8f97`)**: `numeric_fidelity 24/25 (0.96)`, `citation_validity 24/25 (0.96)`, `tier_consistency 24/25 (0.96)`, `cap_handling 3/3 (1.00)`, `retry 20/25`, `fallback 0/25`, `errors 1/25` (`429 RESOURCE_EXHAUSTED` on `FD001-T019`), `avg_latency 6865.3 ms`, `adv 2/4` (`(a)` hit `DuplicateTable` on pooled temp table — patched in `eval_agent.py` for future runs; `(b)` hit `429 RESOURCE_EXHAUSTED`).
+- Why: Unedited eval artifacts prove the deterministic validator, retry loop, template fallback, and rule-based tier isolation actually work under real rate limits and messy LLM outputs.
+- Tradeoffs / what we gave up: Free-tier quota limits caused 1 Gemini run error and elevated Groq latency; Gemini temp-table adversarial `(a)` needs a clean re-run once quota resets.
+- Files touched: `eval/agent_eval.jsonl`, `backend/agent/eval_agent.py`, `results/sprint5_agent_eval.json`, `README.md`, `docs/PROGRESS.md`
+- Status: active
