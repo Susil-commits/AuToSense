@@ -1,10 +1,12 @@
-"""Unit tests for LLMProvider implementations and factory (no live network calls)."""
+"""Unit tests for LLMProvider implementations, retry/backoff, and factory (no network)."""
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from llm import GeminiProvider, GroqProvider, ToolDefinition, get_llm_provider
+from llm.retry import retry_with_backoff
 
 
 def test_providers_require_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -76,3 +78,51 @@ def test_groq_normalizes_tool_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resp.tool_calls[0].arguments == {"engine_id": "FD001-T020"}
     assert resp.input_tokens == 12
     assert resp.output_tokens == 8
+
+
+def test_groq_retries_429_and_503_honoring_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    recorded_sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(429, headers={"Retry-After": "2.5"}, request=request)
+        if calls == 2:
+            return httpx.Response(503, request=request)
+        return httpx.Response(
+            200,
+            json={
+                "model": "dummy-model",
+                "choices": [{"message": {"content": "ok"}}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 1},
+            },
+            request=request,
+        )
+
+    import llm.retry as retry_mod
+
+    monkeypatch.setattr(retry_mod.time, "sleep", lambda s: recorded_sleeps.append(s))
+    transport = httpx.MockTransport(handler)
+    provider = GroqProvider(api_key="dummy", model="dummy-model", transport=transport)
+    resp = provider.generate("ping")
+
+    assert resp.text == "ok"
+    assert calls == 3
+    assert recorded_sleeps[0] == pytest.approx(2.5)
+    assert recorded_sleeps[1] >= 1.0  # exponential backoff attempt 2
+
+
+def test_retry_helper_does_not_retry_400() -> None:
+    calls = 0
+
+    def fail_400() -> None:
+        nonlocal calls
+        calls += 1
+        req = httpx.Request("POST", "https://example.com")
+        raise httpx.HTTPStatusError("bad request", request=req, response=httpx.Response(400))
+
+    with pytest.raises(httpx.HTTPStatusError):
+        retry_with_backoff(fail_400, sleep_fn=lambda _: None)
+    assert calls == 1

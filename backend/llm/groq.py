@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from llm.base import LLMProvider, LLMResponse, ToolCall, ToolDefinition
+from llm.retry import retry_with_backoff
 
 GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
@@ -21,6 +22,8 @@ class GroqProvider(LLMProvider):
         api_key: str | None = None,
         model: str | None = None,
         timeout: float = 60.0,
+        max_attempts: int = 4,
+        transport: httpx.BaseTransport | None = None,
     ) -> None:
         resolved_key = api_key or os.getenv("GROQ_API_KEY")
         if not resolved_key:
@@ -36,6 +39,8 @@ class GroqProvider(LLMProvider):
         self._api_key = resolved_key
         self._model = resolved_model
         self._timeout = timeout
+        self._max_attempts = max_attempts
+        self._transport = transport
 
     @property
     def model(self) -> str:
@@ -96,10 +101,14 @@ class GroqProvider(LLMProvider):
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(timeout=self._timeout) as client:
-            resp = client.post(GROQ_CHAT_COMPLETIONS_URL, headers=headers, json=payload)
-            resp.raise_for_status()
-            return resp.json()  # type: ignore[no-any-return]
+
+        def _do_request() -> dict[str, Any]:
+            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+                resp = client.post(GROQ_CHAT_COMPLETIONS_URL, headers=headers, json=payload)
+                resp.raise_for_status()
+                return resp.json()  # type: ignore[no-any-return]
+
+        return retry_with_backoff(_do_request, max_attempts=self._max_attempts)
 
     def _normalize_response(self, data: dict[str, Any]) -> LLMResponse:
         choices = data.get("choices") or []

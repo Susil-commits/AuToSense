@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -9,7 +9,12 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/fleet/StatusBadge";
 import { TelemetryPanel } from "@/components/fleet/TelemetryPanel";
-import { KnowledgeSearchPanel } from "@/components/knowledge/KnowledgeSearchPanel";
+
+const KnowledgeSearchPanel = lazy(() =>
+  import("@/components/knowledge/KnowledgeSearchPanel").then((m) => ({
+    default: m.KnowledgeSearchPanel,
+  }))
+);
 import {
   API_BASE_URL,
   fetchEngines,
@@ -196,7 +201,15 @@ export default function App() {
 
       <main className="mx-auto max-w-[1520px] space-y-5 px-6 py-6">
         {activeTab === "knowledge" ? (
-          <KnowledgeSearchPanel />
+          <Suspense
+            fallback={
+              <div className="rounded-md border border-border bg-surface p-8 text-center font-mono text-xs text-muted">
+                Loading Knowledge Base panel…
+              </div>
+            }
+          >
+            <KnowledgeSearchPanel />
+          </Suspense>
         ) : (
         <>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -45,6 +45,11 @@ packages = ["api", "db", "domain", "embeddings", "etl", "llm", "ml", "rag"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "live: tests that call external LLM APIs or require live credentials",
+    "slow: tests that load large local ML/embedding/reranker models",
+    "integration: tests requiring a live PostgreSQL + pgvector instance",
+]
 
 [tool.ruff]
 line-length = 100

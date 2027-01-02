@@ -9,6 +9,22 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: autosense
+          POSTGRES_PASSWORD: autosense_ci_password
+          POSTGRES_DB: autosense
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U autosense -d autosense"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://autosense:autosense_ci_password@localhost:5432/autosense
     defaults:
       run:
         working-directory: backend
@@ -19,10 +35,13 @@ jobs:
           python-version: "3.12"
       - name: Sync dependencies
         run: uv sync --frozen
+      - name: Apply Postgres schema (pgvector + HNSW + GIN)
+        run: |
+          python -c "from pathlib import Path; from sqlalchemy import text; from db.session import engine; sql = Path('db/init.sql').read_text(); conn = engine.connect(); conn.execute(text(sql)); conn.commit(); conn.close(); print('schema applied')"
       - name: Lint (ruff)
         run: uv run ruff check .
-      - name: Test (pytest)
-        run: uv run pytest -v
+      - name: Test (pytest, excluding live/slow model-loading markers)
+        run: uv run pytest -v -m "not live and not slow"
 
   frontend:
     runs-on: ubuntu-latest

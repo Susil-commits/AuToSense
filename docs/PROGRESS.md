@@ -87,8 +87,19 @@
 
 ---
 
+## Sprint 5-6 — LangGraph Decision Agent + Human Approval + AI Investigator UI
+- [x] Step 0 housekeeping: retry/backoff on Groq & Gemini (`D-026`), both live smoke tests passed, `pillow` CVE patched (`lightgbm` CVE has no PyPI fix yet), `pgvector` CI service container, `React.lazy` tab split (`607.74 kB → 602.97 kB`)
+- [ ] Step 1: Deterministic `Facts` layer (`backend/agent/tools.py`) + Postgres tests
+- [ ] Step 2: Deterministic decision engine (`backend/agent/decision_rules.py`) + table-driven tests
+- [ ] Step 3: LangGraph agent with Postgres checkpointer, deterministic validator + retry/template fallback, HITL interrupt/resume, follow-up router, persistence tables
+- [ ] Step 4: FastAPI agent endpoints (`/investigate` SSE, `/runs/{id}/approval`, `/runs/{id}`, `/recommendations`, `/ask`) + `FakeLLMProvider` tests
+- [ ] Step 5: React UI (AI Investigator with live SSE trace + Maintenance Recommendation card with Approve/Reject/Edit)
+- [ ] Step 6: Agent eval (`eval/agent_eval.jsonl` 25–30 real cases + 4 adversarial tests, `results/sprint5_agent_eval.json`, MLflow)
+
+---
+
 ## In progress
-- None (Sprint 4 verified, committed in phases, and pushed to `origin/main`).
+- Sprint 5-6 Step 1: building deterministic `Facts` tool layer and `decision_rules.py`.
 
 ## Blocked
 - `make` CLI is not installed on host Windows shell; PowerShell equivalents are documented in `README.md`.
@@ -98,9 +109,9 @@
 - LSTM / TCN deep sequence comparison skipped (baseline tree + linear models only).
 - MLflow tracking DB (`mlflow_tracking/mlflow.db`) is local-only and gitignored (Sprint 2 metrics now exported to committed `results/sprint2_metrics.json`).
 - Health Index weights (`0.70` RUL / `0.30` anomaly) are heuristic and unvalidated.
-- Frontend production bundle is `607.74 kB` (Recharts; code-splitting deferred).
+- Frontend production bundle is `602.97 kB` initial (`-4.77 kB` after `React.lazy` split; `KnowledgeSearchPanel` chunk `6.43 kB`; Recharts dominates Fleet Ops).
 - `recharts@2.15.4` and `eslint@9.39.5` emitted npm deprecation notices; `npm` flagged `esbuild@0.25.12` postinstall script under `allowScripts`.
-- `GroqProvider` does not yet implement HTTP 429 retry/backoff or live smoke tests (`D-022`).
+- `lightgbm 4.7.0` has open upstream `CVE-2026-92786` with no patched release on PyPI yet (`pillow` `13.0.0→13.1.0` resolved `CVE-2026-137940`).
 - Held-out RAG eval size is small (`n=10`, so 1 question = `0.1000` R@5); `hybrid_rerank` scored `9/10` R@5 vs `10/10` for `vector`/`hybrid_rrf` while raising MRR `+0.1083` (`D-025`).
 - First `/api/v1/knowledge/search?mode=hybrid_rerank` call loads `BAAI/bge-reranker-base` (~1.1 GB) lazily on CPU (~15s cold start); subsequent calls are cached in memory.
 - Visual interaction testing of clicking the `Knowledge Base` tab and submitting a live search query in-browser was not automated (API endpoints were verified live via `curl`; tab rendering verified via headless Edge DOM dump).
@@ -108,9 +119,7 @@
 
 ## Not started
 - Sprint 3: Streaming (Redpanda producer/consumer/replay)
-- Sprint 4: RAG knowledge base (`pgvector` hybrid retrieval + reranker)
-- Sprint 5-6: LangGraph agent + HITL approval + deterministic safety rules
 - Sprint 7: LoRA/QLoRA fine-tuning experiment
 - Sprint 8: Observability (Langfuse + Prometheus/Grafana)
-- Sprint 9 (remaining): AI Investigator, Recommendation, Observability screens
+- Sprint 9 (remaining): Observability screen
 - Sprint 10: Cloud deployment

@@ -234,3 +234,20 @@ Append-only log. Never edit past entries; supersede with a new `D-###` entry whe
 - Tradeoffs / what we gave up: Cannot claim `hybrid_rerank` dominates `vector` on R@5 at `n=10` — only on MRR and on the `n=20` tuning set.
 - Files touched: `results/sprint4_retrieval.json`, `README.md`, `docs/PROGRESS.md`
 - Status: active
+
+### D-026 | 2027-01-02 | Sprint 5-6 Step 0 housekeeping: retry/backoff, Dependabot CVEs, pgvector CI, Gemini model update, lazy tabs
+- Context: Pre-Sprint 5-6 hardening items requested before building the LangGraph agent.
+- Options considered:
+  - Retries: ad-hoc per provider vs shared `backend/llm/retry.py`.
+  - Dependabot: upgrade `pillow` and `lightgbm` via `uv lock --upgrade-package`.
+  - Gemini model: `gemini-2.5-flash` returned HTTP 404 for new keys; API error recommended `gemini-3.5-flash-lite`.
+- Decision:
+  - Shared `retry_with_backoff` (max 4 tries, exponential backoff + jitter, honors `Retry-After` capped at 30s on HTTP 429/5xx) wired into both `GroqProvider` and `GeminiProvider`.
+  - Upgraded `pillow` `13.0.0 → 13.1.0` (resolving `CVE-2026-137940`). `lightgbm 4.7.0` (`CVE-2026-92786`) has **no fix version on PyPI yet** — tracked in `PROGRESS.md` Known issues.
+  - Updated `GEMINI_MODEL` in `.env` and `.env.example` to `gemini-3.5-flash-lite`. Live smoke tests passed on both (`groq` `openai/gpt-oss-120b`: `540ms`; `gemini` `gemini-3.5-flash-lite`: `11645ms`).
+  - Added `pgvector/pgvector:pg16` service container to `.github/workflows/ci.yml` with schema apply and `-m "not live and not slow"`.
+  - Lazy-loaded `KnowledgeSearchPanel` via `React.lazy` (`607.74 kB → 602.97 kB` initial bundle; `6.43 kB` lazy chunk; Recharts dominates Fleet Ops bundle).
+- Why: Hardens external LLM calls, keeps CI close to prod Postgres, reduces initial bundle slightly, and handles real Dependabot advisories honestly.
+- Tradeoffs / what we gave up: `lightgbm` CVE remains open upstream until a patched wheel ships; Recharts stays in the initial Fleet Ops bundle.
+- Files touched: `backend/llm/retry.py`, `backend/llm/groq.py`, `backend/llm/gemini.py`, `backend/tests/test_llm_providers.py`, `backend/pyproject.toml`, `backend/uv.lock`, `.env.example`, `.github/workflows/ci.yml`, `frontend/src/App.tsx`, `docs/PROGRESS.md`
+- Status: active

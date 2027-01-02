@@ -9,6 +9,7 @@ from google import genai
 from google.genai import types
 
 from llm.base import LLMProvider, LLMResponse, ToolCall, ToolDefinition
+from llm.retry import retry_with_backoff
 
 
 class GeminiProvider(LLMProvider):
@@ -18,6 +19,7 @@ class GeminiProvider(LLMProvider):
         self,
         api_key: str | None = None,
         model: str | None = None,
+        max_attempts: int = 4,
     ) -> None:
         resolved_key = api_key or os.getenv("GEMINI_API_KEY")
         if not resolved_key:
@@ -31,6 +33,7 @@ class GeminiProvider(LLMProvider):
             )
 
         self._model = resolved_model
+        self._max_attempts = max_attempts
         self._client = genai.Client(api_key=resolved_key)
 
     @property
@@ -48,10 +51,13 @@ class GeminiProvider(LLMProvider):
             system_instruction=system_instruction,
             temperature=temperature,
         )
-        response = self._client.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config=config,
+        response = retry_with_backoff(
+            lambda: self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=config,
+            ),
+            max_attempts=self._max_attempts,
         )
         return self._normalize_response(response)
 
@@ -76,10 +82,13 @@ class GeminiProvider(LLMProvider):
             temperature=temperature,
             tools=[types.Tool(function_declarations=declarations)],
         )
-        response = self._client.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config=config,
+        response = retry_with_backoff(
+            lambda: self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=config,
+            ),
+            max_attempts=self._max_attempts,
         )
         return self._normalize_response(response)
 
