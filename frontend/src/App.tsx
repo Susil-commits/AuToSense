@@ -9,6 +9,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/fleet/StatusBadge";
 import { TelemetryPanel } from "@/components/fleet/TelemetryPanel";
+import { KnowledgeSearchPanel } from "@/components/knowledge/KnowledgeSearchPanel";
 import {
   API_BASE_URL,
   fetchEngines,
@@ -28,6 +29,7 @@ type SortKey =
 type SortDir = "asc" | "desc";
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState<"fleet" | "knowledge">("fleet");
   const [summary, setSummary] = useState<FleetSummaryResponse | null>(null);
   const [data, setData] = useState<EngineListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,6 +151,32 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3">
+            <nav className="flex items-center rounded border border-border bg-background p-0.5 font-mono text-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab("fleet")}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors",
+                  activeTab === "fleet"
+                    ? "bg-accent/20 text-foreground"
+                    : "text-muted hover:text-foreground"
+                )}
+              >
+                Fleet Ops
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("knowledge")}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors",
+                  activeTab === "knowledge"
+                    ? "bg-accent/20 text-foreground"
+                    : "text-muted hover:text-foreground"
+                )}
+              >
+                Knowledge Base
+              </button>
+            </nav>
             <span className="hidden font-mono text-[11px] text-muted sm:inline">
               API: {API_BASE_URL}
             </span>
@@ -167,6 +195,10 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1520px] space-y-5 px-6 py-6">
+        {activeTab === "knowledge" ? (
+          <KnowledgeSearchPanel />
+        ) : (
+        <>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Card>
             <CardContent className="p-4">
@@ -422,6 +454,8 @@ export default function App() {
             <TelemetryPanel engineId={selectedId} />
           </div>
         </section>
+        </>
+        )}
       </main>
     </div>
   );

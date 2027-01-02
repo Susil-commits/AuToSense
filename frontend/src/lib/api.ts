@@ -197,4 +197,70 @@ export function fetchEngineTelemetry(
   );
 }
 
+export type RetrievalStage = "vector" | "text" | "hybrid_rrf" | "hybrid_rerank";
+
+export interface KnowledgeDocumentSummary {
+  id: number;
+  doc_key: string;
+  title: string;
+  source_url: string;
+  license: string;
+  page_count: number;
+  chunk_count: number;
+  date_retrieved: string;
+  chunk_config: string;
+}
+
+export interface KnowledgeDocumentsResponse {
+  documents: KnowledgeDocumentSummary[];
+  total: number;
+}
+
+export interface KnowledgeSearchResult {
+  chunk_id: number;
+  document_id: number;
+  doc_key: string;
+  document_title: string;
+  page: number;
+  chunk_index: number;
+  source_url: string;
+  license: string;
+  chunk_text: string;
+  vector_score: number | null;
+  text_score: number | null;
+  rrf_score: number | null;
+  rerank_score: number | null;
+  retrieval_stage: string;
+}
+
+export interface KnowledgeSearchResponse {
+  query: string;
+  mode: RetrievalStage;
+  k: number;
+  total_results: number;
+  results: KnowledgeSearchResult[];
+}
+
+export function fetchKnowledgeDocuments(
+  signal?: AbortSignal
+): Promise<KnowledgeDocumentsResponse> {
+  return apiGet<KnowledgeDocumentsResponse>(
+    "/api/v1/knowledge/documents",
+    signal
+  );
+}
+
+export function searchKnowledge(
+  q: string,
+  mode: RetrievalStage = "hybrid_rerank",
+  k = 5,
+  signal?: AbortSignal
+): Promise<KnowledgeSearchResponse> {
+  const query = new URLSearchParams({ q, mode, k: String(k) });
+  return apiGet<KnowledgeSearchResponse>(
+    `/api/v1/knowledge/search?${query.toString()}`,
+    signal
+  );
+}
+
 export { API_BASE_URL };
