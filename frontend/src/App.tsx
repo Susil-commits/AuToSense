@@ -15,6 +15,12 @@ const KnowledgeSearchPanel = lazy(() =>
     default: m.KnowledgeSearchPanel,
   }))
 );
+
+const InvestigatorPanel = lazy(() =>
+  import("@/components/agent/InvestigatorPanel").then((m) => ({
+    default: m.InvestigatorPanel,
+  }))
+);
 import {
   API_BASE_URL,
   fetchEngines,
@@ -34,7 +40,7 @@ type SortKey =
 type SortDir = "asc" | "desc";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"fleet" | "knowledge">("fleet");
+  const [activeTab, setActiveTab] = useState<"fleet" | "investigator" | "knowledge">("fleet");
   const [summary, setSummary] = useState<FleetSummaryResponse | null>(null);
   const [data, setData] = useState<EngineListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -171,6 +177,18 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab("investigator")}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors",
+                  activeTab === "investigator"
+                    ? "bg-accent/20 text-foreground"
+                    : "text-muted hover:text-foreground"
+                )}
+              >
+                AI Investigator
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab("knowledge")}
                 className={cn(
                   "rounded px-2.5 py-1 transition-colors",
@@ -209,6 +227,16 @@ export default function App() {
             }
           >
             <KnowledgeSearchPanel />
+          </Suspense>
+        ) : activeTab === "investigator" ? (
+          <Suspense
+            fallback={
+              <div className="rounded-md border border-border bg-surface p-8 text-center font-mono text-xs text-muted">
+                Loading AI Investigator panel…
+              </div>
+            }
+          >
+            <InvestigatorPanel />
           </Suspense>
         ) : (
         <>

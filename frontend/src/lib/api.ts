@@ -263,4 +263,190 @@ export function searchKnowledge(
   );
 }
 
+export type ActionTier =
+  | "MONITOR"
+  | "INCREASED_MONITORING"
+  | "SCHEDULE_INSPECTION"
+  | "URGENT_REVIEW";
+
+export interface TriggeredRule {
+  rule_id: string;
+  description: string;
+  threshold_summary: string;
+  tier: ActionTier;
+}
+
+export interface ResearchChunk {
+  chunk_id: string;
+  db_chunk_id: number;
+  doc_key: string;
+  document_title: string;
+  page: number;
+  license: string;
+  source_url: string;
+  excerpt: string;
+  vector_score: number | null;
+  text_score: number | null;
+  rerank_score: number | null;
+  retrieval_stage: string;
+}
+
+export interface AgentStep {
+  node: string;
+  status: string;
+  input_summary: string;
+  output_summary: string;
+  latency_ms: number;
+  tokens_in: number | null;
+  tokens_out: number | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface RecommendationRecord {
+  id: number;
+  run_id: string;
+  engine_id: string;
+  tier: ActionTier;
+  triggered_rules: TriggeredRule[];
+  rule_strength: string;
+  explanation: {
+    tier: ActionTier;
+    risk_summary: string;
+    key_drivers: { statement: string; fact_ids: string[] }[];
+    evidence: { statement: string; chunk_ids: string[] }[];
+    caveats: string[];
+  };
+  validation: {
+    passed: boolean;
+    errors: string[];
+    used_template_fallback: boolean;
+    retry_count: number;
+  };
+  research_context: ResearchChunk[];
+  approval_status: "auto_finalized" | "pending" | "approved" | "rejected" | "edited";
+  reviewer: string | null;
+  review_notes: string | null;
+  reviewed_at: string | null;
+  provider: string | null;
+  model: string | null;
+  created_at: string | null;
+}
+
+export interface AgentRunDetail {
+  run: {
+    id: string;
+    engine_id: string;
+    status: string;
+    provider: string | null;
+    model: string | null;
+    error_message: string | null;
+    created_at: string | null;
+    updated_at: string | null;
+  };
+  steps: AgentStep[];
+  recommendation: RecommendationRecord | null;
+}
+
+export interface AskResponse {
+  engine_id: string;
+  question: string;
+  intent: string;
+  answer: string;
+  cited_fact_ids: string[];
+  cited_chunk_ids: string[];
+  validation: {
+    passed: boolean;
+    errors: string[];
+    used_template_fallback: boolean;
+  };
+  provider: string;
+  model: string;
+  refused: boolean;
+}
+
+export async function streamInvestigate(
+  engineId: string,
+  provider: "groq" | "gemini",
+  onEvent: (eventType: string, payload: Record<string, unknown>) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/agent/investigate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ engine_id: engineId, provider }),
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    throw new Error(`Investigation failed: HTTP ${response.status}`);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      let eventType = "message";
+      let dataLine = "";
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) eventType = line.slice(6).trim();
+        if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+      }
+      if (dataLine) {
+        onEvent(eventType, JSON.parse(dataLine) as Record<string, unknown>);
+      }
+    }
+  }
+}
+
+export async function submitAgentApproval(
+  runId: string,
+  payload: { decision: "approve" | "reject" | "edit"; reviewer: string; notes: string }
+): Promise<AgentRunDetail> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/agent/runs/${encodeURIComponent(runId)}/approval`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Approval failed (${response.status}): ${detail}`);
+  }
+  return (await response.json()) as AgentRunDetail;
+}
+
+export function fetchEngineRecommendations(
+  engineId: string,
+  signal?: AbortSignal
+): Promise<{ engine_id: string; total: number; recommendations: RecommendationRecord[] }> {
+  return apiGet(
+    `/api/v1/engines/${encodeURIComponent(engineId)}/recommendations`,
+    signal
+  );
+}
+
+export async function askAgent(payload: {
+  engine_id: string;
+  question: string;
+  provider: "groq" | "gemini";
+}): Promise<AskResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/agent/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Ask failed (${response.status}): ${detail}`);
+  }
+  return (await response.json()) as AskResponse;
+}
+
 export { API_BASE_URL };
