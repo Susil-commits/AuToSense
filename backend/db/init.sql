@@ -111,3 +111,62 @@ CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
 
 CREATE INDEX IF NOT EXISTS idx_chunks_search_tsv_gin
     ON chunks USING gin (search_tsv);
+
+-- Sprint 5-6: LangGraph Decision Agent persistence tables
+CREATE TABLE IF NOT EXISTS agent_runs (
+    id             VARCHAR(64) PRIMARY KEY,
+    engine_id      VARCHAR(32) NOT NULL,
+    thread_id      VARCHAR(64) NOT NULL,
+    status         VARCHAR(32) NOT NULL
+                       CHECK (status IN ('running', 'awaiting_approval', 'completed', 'approved', 'rejected', 'edited', 'failed')),
+    provider       VARCHAR(32),
+    model          VARCHAR(100),
+    error_message  TEXT,
+    facts_snapshot JSONB,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_runs_engine_created
+    ON agent_runs (engine_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_steps (
+    id             BIGSERIAL PRIMARY KEY,
+    run_id         VARCHAR(64) NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+    node           VARCHAR(64) NOT NULL,
+    status         VARCHAR(24) NOT NULL,
+    input_summary  TEXT NOT NULL,
+    output_summary TEXT NOT NULL,
+    latency_ms     INT NOT NULL CHECK (latency_ms >= 0),
+    tokens_in      INT,
+    tokens_out     INT,
+    metadata       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_steps_run_id
+    ON agent_steps (run_id, id ASC);
+
+CREATE TABLE IF NOT EXISTS recommendations (
+    id               BIGSERIAL PRIMARY KEY,
+    run_id           VARCHAR(64) NOT NULL UNIQUE REFERENCES agent_runs(id) ON DELETE CASCADE,
+    engine_id        VARCHAR(32) NOT NULL,
+    tier             VARCHAR(32) NOT NULL,
+    triggered_rules  JSONB NOT NULL,
+    rule_strength    VARCHAR(32) NOT NULL,
+    explanation      JSONB NOT NULL,
+    validation       JSONB NOT NULL,
+    research_context JSONB NOT NULL,
+    facts_snapshot   JSONB NOT NULL,
+    approval_status  VARCHAR(24) NOT NULL
+                         CHECK (approval_status IN ('auto_finalized', 'pending', 'approved', 'rejected', 'edited')),
+    reviewer         VARCHAR(100),
+    review_notes     TEXT,
+    reviewed_at      TIMESTAMPTZ,
+    provider         VARCHAR(32),
+    model            VARCHAR(100),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_recommendations_engine_created
+    ON recommendations (engine_id, created_at DESC);
