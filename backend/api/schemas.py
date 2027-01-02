@@ -98,3 +98,48 @@ class EngineTelemetryResponse(BaseModel):
     total_points: int
     available_sensors: list[str]
     readings: list[TelemetryPoint]
+
+
+RetrievalStage = Literal["vector", "text", "hybrid_rrf", "hybrid_rerank"]
+
+
+class KnowledgeDocumentSummary(BaseModel):
+    id: int
+    doc_key: str
+    title: str
+    source_url: str
+    license: str
+    page_count: int
+    chunk_count: int
+    date_retrieved: str
+    chunk_config: str
+
+
+class KnowledgeDocumentsResponse(BaseModel):
+    documents: list[KnowledgeDocumentSummary]
+    total: int
+
+
+class KnowledgeSearchResult(BaseModel):
+    chunk_id: int
+    document_id: int
+    doc_key: str
+    document_title: str
+    page: int
+    chunk_index: int
+    source_url: str
+    license: str
+    chunk_text: str
+    vector_score: float | None = None
+    text_score: float | None = None
+    rrf_score: float | None = None
+    rerank_score: float | None = None
+    retrieval_stage: str
+
+
+class KnowledgeSearchResponse(BaseModel):
+    query: str
+    mode: RetrievalStage
+    k: int
+    total_results: int
+    results: list[KnowledgeSearchResult]

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.routers.engines import router as engines_router
 from api.routers.fleet import router as fleet_router
+from api.routers.knowledge import router as knowledge_router
 from api.schemas import HealthResponse
 
 load_dotenv()
@@ -42,3 +43,4 @@ def health_check() -> HealthResponse:
 
 app.include_router(engines_router, prefix="/api/v1")
 app.include_router(fleet_router, prefix="/api/v1")
+app.include_router(knowledge_router, prefix="/api/v1")
